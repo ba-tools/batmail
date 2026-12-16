@@ -1,0 +1,13 @@
+Authentication-Results: mx.batmail.example;
+ spf=pass smtp.mailfrom=lumen-store.example;
+ dkim=pass header.d=lumen-store.example;
+ dmarc=pass header.from=lumen-store.example
+From: Lumen Store <orders@lumen-store.example>
+To: hello@batmail.example
+Subject: Your order #48213 has shipped
+Message-ID: <ham-shop-receipt@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<p>Good news: your order is on its way.</p><p>Track it at <a href="https://click.mailer-service.example/ls/click?u=8821">www.lumen-store.example/track</a></p><p>Thanks for shopping with us.</p>

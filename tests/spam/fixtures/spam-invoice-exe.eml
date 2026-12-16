@@ -1,0 +1,24 @@
+Authentication-Results: mx.batmail.example;
+ spf=none smtp.mailfrom=invoices-dept.example
+From: Accounts <billing@invoices-dept.example>
+To: hello@batmail.example
+Subject: Final notice: invoice overdue
+Message-ID: <spam-invoice-exe@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="MIX"
+
+--MIX
+Content-Type: text/plain; charset=utf-8
+
+Please see the attached invoice. This is a final notice before collection.
+
+--MIX
+Content-Type: application/octet-stream; name="invoice.pdf.exe"
+Content-Disposition: attachment; filename="invoice.pdf.exe"
+Content-Transfer-Encoding: base64
+
+TVqQAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAA
+
+--MIX--

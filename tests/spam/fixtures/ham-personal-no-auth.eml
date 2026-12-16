@@ -1,0 +1,11 @@
+From: Sam <sam@tiny-family-domain.example>
+To: hello@batmail.example
+Subject: Dinner on Friday?
+Message-ID: <ham-personal-no-auth@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Are you free on Friday? We were thinking of the Italian place around 7.
+
+Sam

@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, types, architecture, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run lint:deps
+      - run: npm test
+      - run: npx prisma validate
+      - run: npm run build
+      - run: npm run security:audit
+
+  database:
+    name: Migrations and database suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Validate migrations and run the database suites
+        run: npm run db:validate:migrations
+        env:
+          BATMAIL_MIGRATION_VALIDATION: "1"
+          MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+
+  e2e:
+    name: End-to-end (${{ matrix.part }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/4
+        env:
+          E2E_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+
+  e2e-done:
+    name: End-to-end
+    if: always()
+    needs: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.e2e.result }}" = success
+
+  install-without-docker:
+    name: Install and start without Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Write the settings
+        run: |
+          cp .env.example .env
+          sed -i 's|^MIGRATION_DATABASE_URL=.*|MIGRATION_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/batmail|' .env
+          npm run init -- --yes --app-url http://localhost:3000 --public-address none --no-clamav
+          echo "::add-mask::$(grep '^ACCESS_KEY=' .env | cut -d= -f2-)"
+      - name: Start SeaweedFS from its release binary
+        run: |
+          curl -fsSL https://github.com/seaweedfs/seaweedfs/releases/download/4.50/linux_amd64.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          key_id=$(grep '^S3_ACCESS_KEY_ID=' .env | cut -d= -f2-)
+          secret=$(grep '^S3_SECRET_ACCESS_KEY=' .env | cut -d= -f2-)
+          printf '{"identities":[{"name":"batmail","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$key_id" "$secret" > "$RUNNER_TEMP/s3.json"
+          mkdir -p "$RUNNER_TEMP/seaweedfs"
+          nohup "$RUNNER_TEMP/weed" server -dir="$RUNNER_TEMP/seaweedfs" -s3 -s3.port=8333 -s3.config="$RUNNER_TEMP/s3.json" -master.volumeSizeLimitMB=1024 -volume.max=100 > "$RUNNER_TEMP/seaweedfs.log" 2>&1 &
+          for attempt in $(seq 1 60); do curl -fs http://127.0.0.1:8333/healthz >/dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/seaweedfs.log"; exit 1
+      - run: npm run setup
+      - run: npm run build
+      - run: npm run migrate
+      - name: Start web and worker
+        run: |
+          nohup npm start > "$RUNNER_TEMP/web.log" 2>&1 &
+          nohup npm run worker > "$RUNNER_TEMP/worker.log" 2>&1 &
+          for attempt in $(seq 1 90); do curl -fs http://127.0.0.1:3000/api/health/live >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Check health, sign in, and back up
+        run: |
+          npm run health:ready
+          for attempt in $(seq 1 60); do npm run --silent health:worker && break; sleep 1; done
+          npm run --silent health:worker
+          key=$(grep '^ACCESS_KEY=' .env | cut -d= -f2-)
+          jar="$RUNNER_TEMP/cookies"
+          curl -fs -o /dev/null -c "$jar" http://127.0.0.1:3000/sign-in
+          csrf=$(awk '$6 == "batmail_csrf" { print $7 }' "$jar")
+          status=$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" -c "$jar" -X POST \
+            -H 'content-type: application/json' -H 'origin: http://localhost:3000' -H "x-csrf-token: $csrf" \
+            --data "{\"accessKey\":\"$key\"}" http://127.0.0.1:3000/api/session)
+          test "$status" = 204
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" http://127.0.0.1:3000/api/session)" = 200
+          npm run backup -- --out "$RUNNER_TEMP/check.backup"
+          test -s "$RUNNER_TEMP/check.backup"
+      - name: Logs
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP"/*.log

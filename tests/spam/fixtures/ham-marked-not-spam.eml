@@ -1,0 +1,11 @@
+Authentication-Results: mx.batmail.example;
+ none
+From: Bargain Store <deals@bargain-store.example>
+To: hello@batmail.example
+Subject: LAST CHANCE!!! 70% OFF EVERYTHING
+Message-ID: <ham-marked-not-spam@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Act now: every order this weekend comes with a free gift card. Ends Sunday.

@@ -1,0 +1,12 @@
+Authentication-Results: mx.batmail.example;
+ spf=pass smtp.mailfrom=deal-blast.example;
+ dkim=pass header.d=deal-blast.example
+From: Daily Deals <news@deal-blast.example>
+To: hello@batmail.example
+Subject: Today's picks
+Message-ID: <spam-marked-sender@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Twenty products we think you'll like, picked for you today.

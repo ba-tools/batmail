@@ -1,0 +1,11 @@
+Authentication-Results: mx.batmail.example;
+ spf=pass smtp.mailfrom=notify-secure-mail.example
+From: "security@yourbank.example" <alerts@notify-secure-mail.example>
+To: hello@batmail.example
+Subject: Security check
+Message-ID: <spam-lookalike-name@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Please update your billing information to keep your card active: https://notify-secure-mail.example/verify

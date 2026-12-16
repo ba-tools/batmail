@@ -1,0 +1,16 @@
+Authentication-Results: mx.batmail.example;
+ spf=pass smtp.mailfrom=accountprotection.microsoft.com;
+ dkim=pass header.d=accountprotection.microsoft.com;
+ dmarc=pass header.from=accountprotection.microsoft.com
+From: Microsoft account team <account-security-noreply@accountprotection.microsoft.com>
+To: hello@batmail.example
+Subject: Microsoft account unusual sign-in activity
+Message-ID: <ham-security-alert@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+We detected something unusual about a recent sign-in to the Microsoft account he**@batmail.example.
+Country/region: Germany
+If this was you, you can safely ignore this email.
+Review recent activity: https://account.live.com/activity

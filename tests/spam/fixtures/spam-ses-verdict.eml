@@ -1,0 +1,14 @@
+Authentication-Results: mx.batmail.example;
+ spf=pass smtp.mailfrom=growth-offers.example;
+ dkim=pass header.d=growth-offers.example
+From: Growth Offers <offers@growth-offers.example>
+To: hello@batmail.example
+Subject: Exclusive offer for you
+X-SES-Spam-Verdict: FAIL
+X-SES-Virus-Verdict: PASS
+Message-ID: <spam-ses-verdict@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Exclusive pricing on lead lists for your business. Reply to learn more.

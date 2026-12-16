@@ -1,0 +1,23 @@
+Authentication-Results: mx.batmail.example;
+ spf=none smtp.mailfrom=secure-docs-share.example
+From: DocuSign <noreply@secure-docs-share.example>
+To: hello@batmail.example
+Subject: Contract waiting for your signature
+Message-ID: <spam-docusign-macro@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="MIX"
+
+--MIX
+Content-Type: text/plain; charset=utf-8
+
+A contract has been sent to you for review. Open the attached document and enable editing to view it.
+
+--MIX
+Content-Type: application/vnd.ms-word.document.macroEnabled.12; name="Contract_2026.docm"
+Content-Disposition: attachment; filename="Contract_2026.docm"
+Content-Transfer-Encoding: base64
+
+UEsDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+
+--MIX--

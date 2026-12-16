@@ -1,0 +1,12 @@
+Authentication-Results: mx.batmail.example;
+ spf=none smtp.mailfrom=paypa1-secure-center.example;
+ dmarc=none header.from=paypa1-secure-center.example
+From: PayPal <service@paypa1-secure-center.example>
+To: hello@batmail.example
+Subject: Your account has been limited
+Message-ID: <spam-paypal-phish@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<p>Dear Customer,</p><p>We noticed unusual activity and your account has been limited. Please confirm your identity within 24 hours or your account will be closed.</p><p><a href="http://paypa1-secure-center.example/login.php">https://www.paypal.com/signin</a></p>

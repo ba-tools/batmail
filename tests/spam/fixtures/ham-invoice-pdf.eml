@@ -1,0 +1,27 @@
+Authentication-Results: mx.batmail.example;
+ spf=pass smtp.mailfrom=kapoorco.example;
+ dkim=pass header.d=kapoorco.example
+From: Kapoor & Co Accountants <accounts@kapoorco.example>
+To: hello@batmail.example
+Subject: Invoice for November
+Message-ID: <ham-invoice-pdf@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="MIX"
+
+--MIX
+Content-Type: text/plain; charset=utf-8
+
+Hi, please find attached our invoice for November. Payment terms are 30 days as usual.
+
+Thanks,
+Anita
+
+--MIX
+Content-Type: application/pdf; name="Invoice-November.pdf"
+Content-Disposition: attachment; filename="Invoice-November.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjcKMSAwIG9iago8PD4+CmVuZG9iagp0cmFpbGVyCjw8Pj4KJSVFT0YK
+
+--MIX--

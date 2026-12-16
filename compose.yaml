@@ -1,0 +1,206 @@
+# Batmail: one Docker Compose project for the whole install.
+#
+#   npm run init                     (writes .env with every secret generated)
+#   docker compose up -d --wait
+#
+# Optional services, turned on by COMPOSE_PROFILES in .env (init sets it):
+#   clamav    attachment scanning
+#   tunnel    a Cloudflare tunnel (token in CLOUDFLARED_TOKEN_FILE)
+#
+# Settings come only from .env (see .env.example). Every published port is
+# bound to 127.0.0.1. Only the app's own port may be opened to other machines
+# with BATMAIL_WEB_BIND=0.0.0.0.
+
+name: batmail
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-app: &app
+  image: batmail-app:local
+  env_file: [.env]
+
+# Backups: scheduled ones, and the one migrate writes before changing the
+# database, go to this folder (./backups beside this file by default).
+x-backups: &backups
+  volumes:
+    - ${BATMAIL_BACKUP_DIR:-./backups}:/backups
+  environment:
+    BACKUP_DIR: /backups
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: batmail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run npm run init}
+      BATMAIL_WEB_DB_PASSWORD: ${BATMAIL_WEB_DB_PASSWORD:?run npm run init}
+      BATMAIL_WORKER_DB_PASSWORD: ${BATMAIL_WORKER_DB_PASSWORD:?run npm run init}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-logins.sh:/docker-entrypoint-initdb.d/10-batmail-logins.sh:ro
+    ports:
+      - 127.0.0.1:${BATMAIL_DB_PORT:-5432}:5432
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "batmail", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # S3-compatible object storage (SeaweedFS). Point S3_ENDPOINT at R2 or S3
+  # instead and this service can stay stopped.
+  s3:
+    <<: *restart
+    image: chrislusf/seaweedfs:4.50
+    # -volume.max: the default 8 volumes run out before every bucket gets one
+    # (each bucket needs its own; volumes are sparse files).
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        printf '{"identities":[{"name":"batmail","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY" > /tmp/s3.json
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=1024 -volume.max=100
+    environment:
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?run npm run init}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?run npm run init}
+    volumes:
+      - s3-data:/data
+    ports:
+      - 127.0.0.1:${BATMAIL_S3_PORT:-8333}:8333
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status && wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # Creates the two mail buckets once storage is up, then exits.
+  s3-buckets:
+    image: chrislusf/seaweedfs:4.50
+    depends_on:
+      s3:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for bucket in "$$S3_BUCKET_BODIES" "$$S3_BUCKET_ATTACHMENTS"; do
+          echo "s3.bucket.create -name $$bucket" | weed shell -master=s3:9333 >/dev/null 2>&1 || true
+        done
+        echo "s3.bucket.list" | weed shell -master=s3:9333 2>/dev/null | grep -q "$$S3_BUCKET_ATTACHMENTS"
+    environment:
+      S3_BUCKET_BODIES: ${S3_BUCKET_BODIES:-email-bodies}
+      S3_BUCKET_ATTACHMENTS: ${S3_BUCKET_ATTACHMENTS:-email-attachments}
+    restart: "no"
+
+  # Attachment scanning, only with: docker compose --profile clamav up -d
+  clamav:
+    <<: *restart
+    profiles: [clamav]
+    image: clamav/clamav-debian:1.5.4
+    # clamd is the main process (docker/clamav/run.sh): if it dies, the
+    # container exits and is restarted. init reaps freshclam.
+    init: true
+    entrypoint: ["/bin/sh", "/opt/batmail/run.sh"]
+    volumes:
+      - clamav-db:/var/lib/clamav
+      - ./docker/clamav/run.sh:/opt/batmail/run.sh:ro
+    healthcheck:
+      # The first start downloads the virus database before clamd answers.
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 300s
+
+  # --- The app: one image, four commands -----------------------------------
+  # init writes .env (run it with npm run init, or see the README); migrate
+  # backs up the database when migrations are waiting, applies them once,
+  # refusing a history it doesn't know, then exits; web and worker start only
+  # after it succeeded. Backups and restores run in the same image:
+  #   docker compose run --rm migrate backup --out /backups/<name>.backup
+  migrate:
+    <<: [*app, *backups]
+    build: .
+    command: ["migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    <<: [*restart, *app]
+    command: ["web"]
+    environment:
+      # Shown in Settings; only the worker and migrate write there.
+      BACKUP_DIR: /backups
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      s3-buckets:
+        condition: service_completed_successfully
+    ports:
+      - ${BATMAIL_WEB_BIND:-127.0.0.1}:${BATMAIL_WEB_PORT:-3000}:3000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    <<: [*restart, *app, *backups]
+    command: ["worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      s3-buckets:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_started
+        required: false
+    # Readiness stays inside the container (WORKER_HOST is loopback only).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.WORKER_PORT||3098)+'/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+
+  # The install's own tunnel, only with: docker compose --profile tunnel up -d
+  # Routes are set in Cloudflare (a remotely managed tunnel): the app hostname
+  # to web:3000, the webhook hostname only to the signed webhook paths.
+  cloudflared:
+    <<: *restart
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2026.2.0
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --metrics
+      - 127.0.0.1:20241
+      - run
+      - --token-file
+      - /run/secrets/tunnel_token
+    secrets: [tunnel_token]
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 10s
+
+secrets:
+  tunnel_token:
+    # A 0600 file holding the tunnel's token (never the command line).
+    file: ${CLOUDFLARED_TOKEN_FILE:-./.cloudflared-token}
+
+volumes:
+  postgres-data:
+  s3-data:
+  clamav-db:

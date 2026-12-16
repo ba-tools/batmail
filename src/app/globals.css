@@ -1,0 +1,422 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/figtree/wght.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens. Colour, type, spacing, radii, elevation, focus, icon sizes
+ * and motion live here as CSS variables, with a light and a dark set.
+ * Components use only these tokens. docs/design-system.md explains each one.
+ */
+
+@theme {
+  --font-sans:
+    "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    monospace;
+
+  /* Type scale beyond Tailwind's own (xs 12, sm 14, base 16, lg 18, xl 20, 2xl 24). */
+  --text-overline: 0.6875rem;
+  --text-overline--line-height: 1rem;
+  --text-overline--letter-spacing: 0.06em;
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.25rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.4rem;
+  --text-tab: 1.0625rem;
+  --text-tab--line-height: 1.5rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-title--letter-spacing: -0.01em;
+  --text-display: 1.875rem;
+  --text-display--line-height: 2.25rem;
+  --text-display--letter-spacing: -0.02em;
+
+  /* Icon sizes: size-icon-sm and so on. */
+  --spacing-icon-xs: 0.875rem;
+  --spacing-icon-sm: 1rem;
+  --spacing-icon-md: 1.125rem;
+  --spacing-icon-lg: 1.25rem;
+  --spacing-icon-xl: 1.5rem;
+
+  /* Easing: ease-standard (most changes), ease-enter (things arriving), ease-exit (leaving). */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-shimmer: shimmer 1.4s var(--ease-standard) infinite;
+  --animate-pane-in: pane-in var(--motion-slow) var(--ease-enter) backwards;
+  --animate-area-in: area-in var(--motion-slow) var(--ease-enter) backwards;
+  --animate-swap-in: swap-in var(--motion-base) var(--ease-enter) backwards;
+
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+  @keyframes pane-in {
+    from {
+      opacity: 0;
+      translate: 0 var(--motion-distance-md);
+    }
+  }
+  @keyframes area-in {
+    from {
+      opacity: 0;
+      translate: 0 var(--motion-distance-sm);
+    }
+  }
+  /*
+   * Content that changes in place (the sidebar's addresses, a chip's text)
+   * is revealed from the top rather than faded, so its colours are never
+   * part-way: what is on screen always meets the contrast it was made for.
+   */
+  @keyframes swap-in {
+    from {
+      clip-path: inset(0 0 100% 0);
+      translate: 0 calc(var(--motion-distance-sm) * -1);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --color-canvas: var(--canvas);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-star: var(--star);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-foreground: var(--brand-soft-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-well: var(--well);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.4);
+  --radius-4xl: calc(var(--radius) * 2.8);
+  --radius-panel: var(--radius-panel-size);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
+  --shadow-floating: var(--elevation-floating);
+}
+
+:root {
+  /* Shape */
+  --radius: 0.625rem;
+  --radius-panel-size: 1.75rem;
+  --header-height: calc(3.75rem + env(safe-area-inset-top, 0px));
+  /* Message list density: comfortable by default, compact on request. */
+  --mail-row-py: 0.875rem;
+
+  /* Motion: durations, distances. Easings are in @theme above. */
+  --motion-instant: 100ms;
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 280ms;
+  --motion-distance-sm: 4px;
+  --motion-distance-md: 8px;
+  --motion-distance-lg: 16px;
+  --motion-scale-from: 0.97;
+
+  /* Colour: light. Every text pairing meets WCAG 2.2 AA (4.5:1). */
+  --canvas: #f6f6f3;
+  --background: #ffffff;
+  --foreground: #1b1b1f;
+  --card: #ffffff;
+  --card-foreground: #1b1b1f;
+  --popover: #ffffff;
+  --popover-foreground: #1b1b1f;
+  --primary: #26262b;
+  --primary-foreground: #ffffff;
+  --primary-hover: #3b3b42;
+  --secondary: #f0f0ec;
+  --secondary-foreground: #26262b;
+  --muted: #f0f0ec;
+  --well: #f0f0ec;
+  --muted-foreground: #5f5f66;
+  --accent: #efeffa;
+  --accent-foreground: #1b1b1f;
+  --brand: #4b50d8;
+  --brand-soft: #ececfb;
+  --brand-soft-foreground: #2f33a8;
+  --destructive: #b02923;
+  --success: #176a3e;
+  --warning: #86500a;
+  --star: #b7791f;
+  --border: #e6e6e1;
+  --border-strong: #d4d4ce;
+  --input: #8c8c93;
+  --ring: #4b50d8;
+  --chart-1: #a3a6ff;
+  --chart-2: #7b80f0;
+  --chart-3: #4b50d8;
+  --chart-4: #3a3fb8;
+  --chart-5: #2f33a8;
+  --sidebar: #f6f6f3;
+  --sidebar-foreground: #26262b;
+  --sidebar-primary: #26262b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ebebe6;
+  --sidebar-accent-foreground: #1b1b1f;
+  --sidebar-border: #e6e6e1;
+  --sidebar-ring: #4b50d8;
+
+  /* Elevation */
+  --elevation-raised: 0 1px 2px rgb(27 27 31 / 0.06), 0 1px 1px rgb(27 27 31 / 0.04);
+  --elevation-overlay: 0 12px 32px -8px rgb(27 27 31 / 0.18), 0 2px 6px rgb(27 27 31 / 0.06);
+  --elevation-floating: 0 24px 48px -12px rgb(27 27 31 / 0.28), 0 4px 12px rgb(27 27 31 / 0.08);
+
+  /* Sender avatars: six calm tints, text on each above 4.5:1. */
+  --avatar-1-bg: #e6e7fb;
+  --avatar-1-fg: #2f33a8;
+  --avatar-2-bg: #ddf0e6;
+  --avatar-2-fg: #1b5e3b;
+  --avatar-3-bg: #fbe8d6;
+  --avatar-3-fg: #81460b;
+  --avatar-4-bg: #f6e0e6;
+  --avatar-4-fg: #8a2443;
+  --avatar-5-bg: #dcecf5;
+  --avatar-5-fg: #1c5574;
+  --avatar-6-bg: #ecebe6;
+  --avatar-6-fg: #45454c;
+}
+
+.dark {
+  --canvas: #111113;
+  --background: #18181b;
+  --foreground: #ededef;
+  --card: #1f1f23;
+  --card-foreground: #ededef;
+  --popover: #222226;
+  --popover-foreground: #ededef;
+  --primary: #ededef;
+  --primary-foreground: #18181b;
+  --primary-hover: #ffffff;
+  --secondary: #26262b;
+  --secondary-foreground: #ededef;
+  --muted: #26262b;
+  --well: #34343c;
+  --muted-foreground: #a3a3ab;
+  --accent: #262740;
+  --accent-foreground: #ededef;
+  --brand: #a3a6ff;
+  --brand-soft: #2a2b4a;
+  --brand-soft-foreground: #d4d5ff;
+  --destructive: #ff958c;
+  --success: #5ed39a;
+  --warning: #f2b550;
+  --star: #f5c04a;
+  --border: #2c2c31;
+  --border-strong: #3a3a41;
+  --input: #6e6e77;
+  --ring: #a3a6ff;
+  --sidebar: #111113;
+  --sidebar-foreground: #e4e4e7;
+  --sidebar-primary: #ededef;
+  --sidebar-primary-foreground: #18181b;
+  --sidebar-accent: #222226;
+  --sidebar-accent-foreground: #ededef;
+  --sidebar-border: #2c2c31;
+  --sidebar-ring: #a3a6ff;
+
+  --elevation-raised: 0 1px 2px rgb(0 0 0 / 0.4);
+  --elevation-overlay: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --elevation-floating: 0 24px 48px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.08);
+
+  --avatar-1-bg: #2a2b4a;
+  --avatar-1-fg: #c9cbff;
+  --avatar-2-bg: #1d3328;
+  --avatar-2-fg: #9fe3bf;
+  --avatar-3-bg: #3a2a1a;
+  --avatar-3-fg: #f6c591;
+  --avatar-4-bg: #3a2029;
+  --avatar-4-fg: #f4b3c6;
+  --avatar-5-bg: #1b2e3a;
+  --avatar-5-fg: #a6d4ef;
+  --avatar-6-bg: #2a2a2f;
+  --avatar-6-fg: #c9c9cf;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --header-height: calc(4.5rem + env(safe-area-inset-top, 0px));
+  }
+}
+
+[data-density="compact"] {
+  --mail-row-py: 0.375rem;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --muted-foreground: #45454b;
+    --border: #a9a9a2;
+    --input: #6b6b72;
+  }
+  .dark {
+    --muted-foreground: #d4d4da;
+    --border: #5c5c64;
+    --input: #8e8e97;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    font-optical-sizing: auto;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "ss01" 0, "cv11" 1;
+  }
+  /* Interactive controls answer a press. */
+  [data-slot="button"]:not(:disabled) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-standard);
+  }
+}
+
+/* Loading placeholders: a soft sweep across the shape. */
+@utility shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted) 0%,
+    color-mix(in oklab, var(--muted), var(--foreground) 6%) 50%,
+    var(--muted) 100%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/*
+ * The sidebar's current address or label joins the content panel: curved
+ * corners above and below it, drawn in the panel's colour.
+ */
+@media (min-width: 768px) {
+  [data-slot="sidebar"][data-state="expanded"] li[data-bump="current"]::before,
+  [data-slot="sidebar"][data-state="expanded"] li[data-bump="current"]::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: -0.5rem;
+    width: 1rem;
+    height: 1rem;
+    pointer-events: none;
+  }
+  [data-slot="sidebar"][data-state="expanded"] li[data-bump="current"]::before {
+    top: -1rem;
+    background: radial-gradient(circle at 0 0, transparent 1rem, var(--background) calc(1rem + 0.5px));
+  }
+  [data-slot="sidebar"][data-state="expanded"] li[data-bump="current"]::after {
+    bottom: -1rem;
+    background: radial-gradient(circle at 0 100%, transparent 1rem, var(--background) calc(1rem + 0.5px));
+  }
+  [dir="rtl"] [data-slot="sidebar"][data-state="expanded"] li[data-bump="current"]::before {
+    background: radial-gradient(circle at 100% 0, transparent 1rem, var(--background) calc(1rem + 0.5px));
+  }
+  [dir="rtl"] [data-slot="sidebar"][data-state="expanded"] li[data-bump="current"]::after {
+    background: radial-gradient(circle at 100% 100%, transparent 1rem, var(--background) calc(1rem + 0.5px));
+  }
+}
+
+/* New mail fades in where it lands; nothing else in the list moves. */
+[data-list-settled] li[data-key] {
+  transition:
+    opacity var(--motion-slow) var(--ease-enter),
+    translate var(--motion-slow) var(--ease-enter),
+    background-color var(--motion-fast) var(--ease-standard);
+  @starting-style {
+    opacity: 0;
+    translate: 0 calc(var(--motion-distance-sm) * -1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  :root {
+    --motion-instant: 0ms;
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+    --motion-distance-sm: 0px;
+    --motion-distance-md: 0px;
+    --motion-distance-lg: 0px;
+    --motion-scale-from: 1;
+  }
+}
+
+/* Touch targets are at least 44×44 CSS px on touch screens. */
+@media (pointer: coarse) {
+  [data-slot="button"],
+  [data-slot="sidebar-trigger"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="command-item"],
+  [data-sidebar="menu-button"],
+  [data-touch-target] {
+    min-height: 44px;
+  }
+  [data-slot="button"][data-size^="icon"],
+  [data-slot="sidebar-trigger"],
+  [data-touch-target="square"] {
+    min-width: 44px;
+  }
+}

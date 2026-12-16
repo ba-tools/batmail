@@ -1,0 +1,17 @@
+# Never in the image: settings, secrets, local state and build output.
+.env*
+!.env.example
+.git
+.github
+.next
+node_modules
+src/generated
+tests
+test-results
+playwright-report
+coverage
+backups
+*.log
+.DS_Store
+tsconfig.tsbuildinfo
+.cloudflared-token

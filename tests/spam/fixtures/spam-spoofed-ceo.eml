@@ -1,0 +1,14 @@
+Authentication-Results: mx.batmail.example;
+ spf=fail smtp.mailfrom=batmail.example;
+ dkim=none header.d=batmail.example;
+ dmarc=fail header.from=batmail.example
+From: Mohan Das <ceo@batmail.example>
+To: hello@batmail.example
+Reply-To: Mohan Das <ceo.office@freemail-replies.example>
+Subject: Quick favour
+Message-ID: <spam-spoofed-ceo@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Are you at your desk? I need you to buy six gift cards for a client urgently. Reply here with the codes, I am in meetings all day.

