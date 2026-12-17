@@ -150,7 +150,8 @@ function MailFrame({ html, title, fill }: { html: string; title: string; fill: b
   const [contentPx, setContentPx] = useState<number | null>(null);
 
   const measure = useCallback(() => {
-    const height = measureRef.current?.contentDocument?.documentElement.scrollHeight;
+    // Before the copy has loaded its document has no root element yet.
+    const height = measureRef.current?.contentDocument?.documentElement?.scrollHeight;
     if (height) setContentPx(height);
   }, []);
 
