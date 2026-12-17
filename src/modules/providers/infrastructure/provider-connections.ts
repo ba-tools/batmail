@@ -1,3 +1,4 @@
+import { publish } from "@/platform/live-updates";
 import { recordHealthy } from "@/platform/health/infrastructure/health-signals";
 import crypto from "node:crypto";
 import type { RequestContext } from "@/platform/context";
@@ -634,7 +635,11 @@ export async function retireProviderConnectionKey(
  * Mail still being fetched or sent through it keeps it in place.
  */
 export async function removeProviderConnection(ctx: RequestContext, id: string) {
-  await prisma.$transaction((transaction) => removeConnectionWith(transaction, ctx, id));
+  await prisma.$transaction(async (transaction) => {
+    await removeConnectionWith(transaction, ctx, id);
+    // A warning about its key goes with it.
+    await publish("health", transaction);
+  });
 }
 
 async function removeConnectionWith(

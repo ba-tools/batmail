@@ -1,3 +1,4 @@
+import { publish } from "@/platform/live-updates";
 import crypto from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import type { DomainLifecycle } from "@/generated/prisma/enums";
@@ -732,6 +733,8 @@ export async function archiveDomain(
         safeMetadata: { domainId, affectedCount: cancelled, requestedCount: marked, pendingCount: openReceipts },
         recovery: { reversible: true },
       });
+      // Its warnings go with it.
+      await publish("health", transaction);
       if (openReceipts === 0) await settleArchive(transaction, ctx, domainId, now);
       return { openReceipts };
     },
