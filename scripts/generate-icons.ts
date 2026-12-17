@@ -1,7 +1,7 @@
 /**
  * Draws the app icons in public/ (and src/app/favicon.ico) from the mark in
  * src/components/brand/mark-art.ts, and the logo files in docs/brand/ from
- * the mark and the wordmark (wordmark-art.ts). Run after changing either:
+ * the full logo (wordmark-art.ts). Run after changing either:
  *
  *   npm run icons
  *

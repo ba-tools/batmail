@@ -40,7 +40,7 @@ export function SetupHeader({
     <header className="relative z-20 shrink-0 bg-background pt-[env(safe-area-inset-top)]">
       <div className="flex h-[calc(var(--header-height)-env(safe-area-inset-top,0px))] items-center justify-between gap-3 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-6">
         <BrandMark className="size-8 xl:hidden" />
-        <BrandLogo name={tApp("name")} className="hidden xl:inline-flex" />
+        <BrandLogo name={tApp("name")} className="hidden xl:block" />
         {view ? (
           <>
             <p className="flex min-w-0 flex-col items-center text-center md:hidden">

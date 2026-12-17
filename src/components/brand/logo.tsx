@@ -7,6 +7,13 @@ import {
   MARK_TILE_RADIUS,
   MARK_VIEWBOX,
 } from "@/components/brand/mark-art";
+import {
+  LOGO_B_OFFSET,
+  LOGO_LETTERS,
+  LOGO_SHADE_OPACITY,
+  LOGO_STROKE,
+  LOGO_VIEWBOX,
+} from "@/components/brand/wordmark-art";
 
 // The tile is drawn with CSS, so the mark needs no gradient id and any
 // number of them can share a page.
@@ -15,7 +22,7 @@ const TILE_STYLE = {
   backgroundImage: `linear-gradient(to top right, ${MARK_COLORS.tileFrom}, ${MARK_COLORS.tileTo})`,
 } as const;
 
-/** The Batmail mark on its tile. Decorative: the wordmark or a label names it. */
+/** The Batmail mark on its tile. Decorative: the logo or a label names it. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span
@@ -40,34 +47,58 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-// The wordmark is two thirds of the mark's height, as in the logo files.
 const LOGO_SIZES = {
-  md: { gap: "gap-2.5", mark: "size-8", text: "text-[1.3125rem]" },
-  lg: { gap: "gap-3.5", mark: "size-12", text: "text-[2rem]" },
+  md: "h-7",
+  lg: "h-11",
 } as const;
 
 /**
- * Mark and wordmark together. `name` is the product name from the catalogue;
- * the wordmark sets it in lowercase, as the logo does.
+ * The full logo: the word "batmail" with the mark's "b", in the text colour.
+ * `name` is the product name from the catalogue, read out in its place.
  */
 export function BrandLogo({
   name,
   size = "md",
   className,
-  markClassName,
 }: {
   name: string;
   size?: keyof typeof LOGO_SIZES;
   className?: string;
-  markClassName?: string;
 }) {
-  const sizes = LOGO_SIZES[size];
+  const { x, y, width, height } = LOGO_VIEWBOX;
   return (
-    <span className={cn("inline-flex items-center", sizes.gap, className)} data-slot="brand-logo">
-      <BrandMark className={cn(sizes.mark, markClassName)} />
-      <span className={cn("leading-none font-bold tracking-[-0.03em] text-foreground lowercase", sizes.text)}>
-        {name}
-      </span>
-    </span>
+    <svg
+      viewBox={`${x} ${y} ${width} ${height}`}
+      role="img"
+      aria-label={name}
+      focusable="false"
+      className={cn("block w-auto shrink-0 text-foreground", LOGO_SIZES[size], className)}
+      data-slot="brand-logo"
+    >
+      <g transform={`translate(${LOGO_B_OFFSET} 0)`} fill="currentColor">
+        <path d={MARK_BODY_PATH} opacity={LOGO_SHADE_OPACITY} />
+        <path d={MARK_FLAP_PATH} />
+        <rect
+          x={MARK_STEM.x}
+          y={MARK_STEM.y}
+          width={MARK_STEM.width}
+          height={MARK_STEM.height}
+          rx={MARK_STEM.radius}
+        />
+      </g>
+      {LOGO_LETTERS.map((letter) => (
+        <g key={letter.x} transform={`translate(${letter.x} 0)`}>
+          <path
+            d={letter.d}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={LOGO_STROKE}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {letter.dot && <circle cx={letter.dot.cx} cy={letter.dot.cy} r={letter.dot.r} fill="currentColor" />}
+        </g>
+      ))}
+    </svg>
   );
 }

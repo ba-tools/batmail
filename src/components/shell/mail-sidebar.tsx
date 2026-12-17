@@ -59,7 +59,7 @@ export function MailSidebar({ version, side }: { version: string; side: "left" |
           aria-label={tShell("productName")}
           className="rounded-xl px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsible=icon]:hidden"
         >
-          <BrandLogo name={tShell("productName")} markClassName="size-8" />
+          <BrandLogo name={tShell("productName")} />
         </Link>
       </SidebarHeader>
       {admin ? (

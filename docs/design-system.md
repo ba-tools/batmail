@@ -237,15 +237,17 @@ deep indigo at the bottom left to bright blue at the top right, and it looks
 the same in light and dark themes. It is drawn in
 `src/components/brand/mark-art.ts`, which is the one source for:
 
-- `BrandMark` and `BrandLogo` in `src/components/brand/logo.tsx`: the sidebar,
-  the sign-in page, the phone top bar and the empty states;
+- `BrandMark` in `src/components/brand/logo.tsx`: the phone top bar, the
+  setup header on narrower screens and the empty states;
 - the favicon and the app icons in `public/`;
-- the logo files in `docs/brand/`.
+- the mark files in `docs/brand/`.
 
-The full logo pairs the mark with the wordmark "batmail", in lowercase, set
-in Figtree Bold with -0.03em tracking, two thirds of the mark's height. In the
-app it is live text; for the logo files it is outlined in
-`src/components/brand/wordmark-art.ts`, so they need no font.
+The full logo is the word "batmail" in lowercase. Its "b" is the mark's own,
+the stem and the envelope bowl without the tile, and the other letters are
+rounded strokes of the same weight. It takes the text colour, so it reads in
+both themes. It is drawn in `src/components/brand/wordmark-art.ts`, which is
+the one source for `BrandLogo` (the sidebar, the sign-in page and the setup
+header on wide screens) and the logo files.
 
 `docs/brand/` holds the mark (SVG and a 1024-pixel PNG) and the full logo for
 light backgrounds (`batmail-logo.svg`) and dark ones (`batmail-logo-dark.svg`).
