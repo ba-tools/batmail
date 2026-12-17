@@ -19,6 +19,8 @@ export interface CatchUpResult {
   duplicates: number;
   unmatched: number;
   failed: number;
+  /** Being stored by another run right now (the two looks overlap): not a failure. */
+  inProgress: number;
   wouldImport: number;
 }
 
@@ -44,6 +46,13 @@ function errorCode(error: unknown) {
     return error.code;
   }
   return "INBOUND_PROCESSING_FAILED";
+}
+
+function isBusy(error: unknown) {
+  return (
+    error instanceof InboundIngestionError &&
+    (error.code === "INGESTION_ALREADY_PROCESSING" || error.code === "IDENTICAL_COPY_IN_PROGRESS")
+  );
 }
 
 /** How far back the look every minute reads. */
@@ -131,6 +140,7 @@ export async function catchUpReceivedMail(
       duplicates: 0,
       unmatched: 0,
       failed: 0,
+      inProgress: 0,
       wouldImport: 0,
     };
     results.push(result);
@@ -225,6 +235,12 @@ export async function catchUpReceivedMail(
           if (imported.status === "duplicate") result.duplicates += 1;
           if (imported.status === "unmatched") result.unmatched += 1;
         } catch (error) {
+          // Another run holds it and finishes it; if that run dies, its
+          // lease runs out and the next look takes it.
+          if (isBusy(error)) {
+            result.inProgress += 1;
+            continue;
+          }
           result.failed += 1;
           logPrivateError("inbound_catch_up_item_failed", {
             domainId: domain.id,

@@ -599,7 +599,7 @@ async function joinIdenticalCopy(
       select: { id: true },
     });
     if (!live) return false;
-    await deliverCopies(ctx, transaction, input, copy.id, plan, email, spam);
+    await deliverCopies(ctx, transaction, input, copy.id, plan, email, spam, raw.receivedAt);
     await transaction.inboundReceipt.update({
       where: { id: receiptId },
       data: {
@@ -655,9 +655,20 @@ async function storeObject(
 }
 
 /** One mailbox copy per address the mail was routed to. */
-function mailboxItems(input: IngestInput, messageId: string, deliveries: ClassifiedDelivery[]) {
+/**
+ * When a received copy is listed: when the mail reached the provider, so
+ * mail fetched late (after an outage, or once a catch-all was set) takes
+ * its place by arrival, not at the top. Never later than now.
+ */
+export function listedAt(arrivedAt: Date, now = new Date()) {
+  return Number.isNaN(arrivedAt.getTime()) || arrivedAt > now ? now : arrivedAt;
+}
+
+function mailboxItems(messageId: string, deliveries: ClassifiedDelivery[], arrivedAt: Date) {
+  const createdAt = listedAt(arrivedAt);
   return deliveries.map((delivery) => ({
     messageId,
+    createdAt,
     accountId: delivery.accountId,
     folder: delivery.folder,
     labels: delivery.labels,
@@ -679,10 +690,11 @@ async function deliverCopies(
   plan: RoutingPlan,
   email: ParsedInboundEmail,
   spam: MessageAssessment,
+  arrivedAt: Date,
 ) {
   const deliveries = await classifyDeliveries(transaction, ctx, plan.deliveries, spam, email.from);
   await transaction.mailboxItem.createMany({
-    data: mailboxItems(input, messageId, deliveries),
+    data: mailboxItems(messageId, deliveries, arrivedAt),
     skipDuplicates: true,
   });
   const inSpam = new Set(deliveries.filter((delivery) => delivery.folder === "SPAM").map((delivery) => delivery.accountId));
@@ -968,7 +980,7 @@ export async function ingestInboundEmail(ctx: RequestContext, input: IngestInput
       for (const other of others) {
         if (await lockLiveDomain(ctx, transaction, other)) live.push(other.plan);
       }
-      await deliverCopies(ctx, transaction, input, message.id, joinPlans(live), email, spam);
+      await deliverCopies(ctx, transaction, input, message.id, joinPlans(live), email, spam, raw.receivedAt);
       await transaction.message.update({
         where: { id: message.id },
         data: { status: "READY", readyAt: new Date() },

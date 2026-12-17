@@ -18,6 +18,7 @@ const NO_TABLES = new Set([
   "classifyInboundError",
   "connectWithLogin",
   "DeliveredMessageIdError",
+  "describeErrorForLog",
   "disconnectDatabase",
   "DomainAuthenticationError",
   "flushWorkerTelemetry",

@@ -104,6 +104,8 @@ export const jobPayloadSchemas = {
   "operations.check_for_update": z.object({}).strict(),
   // The daily removal of sessions that ended over 30 days ago.
   "sessions.cleanup": z.object({}).strict(),
+  "jobs.cleanup": z.object({}).strict(),
+  "mail.check_delivery_statuses": z.object({}).strict(),
 } as const;
 
 export type WorkerJobType = keyof typeof jobPayloadSchemas;

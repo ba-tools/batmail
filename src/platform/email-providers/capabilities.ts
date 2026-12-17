@@ -208,6 +208,13 @@ export interface SendingProvider {
    */
   readonly reportsDeliveredMessageIdLater?: boolean;
   lookUp(providerMessageId: string): Promise<ProviderSendRecord | null>;
+  /**
+   * What the provider's own record of a send says happened to it (Resend
+   * keeps its latest event there), as the event it amounts to; null when it
+   * says nothing beyond "accepted". Read where no event reaches batmail, so
+   * without a public address a sent email still shows how it went.
+   */
+  deliveryEventFromRecord?(record: ProviderSendRecord, checkedAt: Date): DeliveryEvent | null;
 }
 
 /**

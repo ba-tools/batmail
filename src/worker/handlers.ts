@@ -4,7 +4,7 @@ import {
   DomainAuthenticationError,
 } from "@/modules/domains/infrastructure/domain-authentication";
 import { checkDomainVerification } from "@/modules/domains/infrastructure/verification-check";
-import { logPrivateError } from "@/platform/telemetry/safe-logging";
+import { describeErrorForLog, logPrivateError } from "@/platform/telemetry/safe-logging";
 import { assessUncheckedAttachments } from "@/modules/attachments/infrastructure/attachment-risk-sweep";
 import { forwardMessage } from "@/modules/routing/infrastructure/forward-message";
 import {
@@ -48,6 +48,8 @@ import { purgeExpiredTrash } from "@/modules/mail-storage/infrastructure/trash-r
 import { runScheduledBackup } from "@/modules/operations/infrastructure/scheduled-backup";
 import { checkForUpdate } from "@/modules/operations/infrastructure/release-check";
 import { deleteEndedSessions } from "@/platform/session/infrastructure/ended-sessions";
+import { deleteFinishedJobs } from "@/platform/jobs/infrastructure/finished-jobs";
+import { checkDeliveryStatuses } from "@/modules/outbound/infrastructure/delivery-status-checks";
 
 
 
@@ -314,6 +316,16 @@ export async function handleWorkerJob(ctx: RequestContext, job: ClaimedJob) {
       await deleteEndedSessions(ctx);
       return;
     }
+    if (job.type === "jobs.cleanup") {
+      parseJobPayload("jobs.cleanup", job.payload);
+      await deleteFinishedJobs(ctx);
+      return;
+    }
+    if (job.type === "mail.check_delivery_statuses") {
+      parseJobPayload("mail.check_delivery_statuses", job.payload);
+      await checkDeliveryStatuses(ctx);
+      return;
+    }
     const payload = parseJobPayload("mail.reconcile_storage", job.payload);
     const result = await reconcileMailStorage(ctx, {
       repairOrphans: payload.repairOrphans,
@@ -332,6 +344,13 @@ export async function handleWorkerJob(ctx: RequestContext, job: ClaimedJob) {
     if (error instanceof ZodError) {
       throw new WorkerJobError("PERMANENT", "INVALID_JOB_PAYLOAD");
     }
+    // The job records only a generic code; the log says what really failed.
+    logPrivateError("worker_job_handler_error", {
+      jobId: job.id,
+      jobType: job.type,
+      correlationId: ctx.correlationId,
+      error: describeErrorForLog(error),
+    });
     throw new WorkerJobError("TRANSIENT", "JOB_HANDLER_FAILED");
   }
 }

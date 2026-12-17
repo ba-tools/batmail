@@ -56,8 +56,11 @@ To stop using a domain, open it in Admin → Domains and choose **Archive** or *
 
 Add a full-access API key. The worker fetches new mail with it every minute
 (`WORKER_NOTICE_QUEUE_INTERVAL_MS`), so no public webhook is needed, and any number of domains can
-share one Resend account. Without a webhook Resend doesn't report deliveries or bounces back:
-sent mail stays at "Sent".
+share one Resend account. Without a webhook, the worker also asks Resend how each recent sent
+email went, so it shows Delivered, Bounced or Marked as spam within about a minute. An address
+that reports your mail as spam is added to your suppressed addresses. Resend's record of a send
+doesn't say whether a bounce was permanent, so a bounce alone suppresses nobody; Resend stops
+sending to an address that bounced for good, and the next email to it fails and suppresses it.
 
 ## Cloudflare (beta)
 

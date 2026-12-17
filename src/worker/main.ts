@@ -27,6 +27,8 @@ import { handleWorkerJob } from "@/worker/handlers";
 import { scheduleDailyBackup } from "@/modules/operations/infrastructure/scheduled-backup";
 import { scheduleUpdateCheck } from "@/modules/operations/infrastructure/release-check";
 import { scheduleSessionCleanup } from "@/platform/session/infrastructure/ended-sessions";
+import { scheduleJobCleanup } from "@/platform/jobs/infrastructure/finished-jobs";
+import { scheduleDeliveryStatusChecks } from "@/modules/outbound/infrastructure/delivery-status-checks";
 import { checkConfiguredScanner } from "@/modules/attachments/infrastructure/attachment-security";
 import {
   captureWorkerException,
@@ -113,11 +115,13 @@ async function main() {
         scheduleDailyBackup,
         (taskCtx) => scheduleUpdateCheck(taskCtx),
         (taskCtx) => scheduleSessionCleanup(taskCtx),
+        (taskCtx) => scheduleJobCleanup(taskCtx),
       ],
       noticeQueueTasks: [
         (taskCtx) => scheduleNoticeQueueReads(taskCtx, environment.noticeQueueIntervalMs),
         (taskCtx) => scheduleMailFetches(taskCtx, environment.noticeQueueIntervalMs),
         (taskCtx) => scheduleVerificationChecks(taskCtx),
+        (taskCtx) => scheduleDeliveryStatusChecks(taskCtx, environment.noticeQueueIntervalMs),
       ],
       pollIntervalMs: environment.pollIntervalMs,
       leaseMs: environment.leaseMs,

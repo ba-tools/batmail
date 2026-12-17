@@ -59,6 +59,65 @@ const deliveryStatusByEvent: Record<string, DeliveryStatus> = {
   "email.suppressed": "FAILED",
 };
 
+/**
+ * The latest event Resend keeps on a sent email, read by polling. Opens and
+ * clicks come only after delivery. "sent", "queued" and "scheduled" add
+ * nothing to "accepted".
+ */
+const deliveryStatusByLastEvent: Record<string, DeliveryStatus> = {
+  delivered: "DELIVERED",
+  opened: "DELIVERED",
+  clicked: "DELIVERED",
+  delivery_delayed: "DELAYED",
+  bounced: "BOUNCED",
+  complained: "COMPLAINED",
+  failed: "FAILED",
+  suppressed: "FAILED",
+  canceled: "CANCELLED",
+};
+
+/**
+ * What Resend's latest event on a send says about its recipients. The record
+ * doesn't say whether a bounce was permanent (a full mailbox bounces too),
+ * so a bounce read this way suppresses nobody. Resend stops sending to an
+ * address that bounced for good, and the next email to it comes back
+ * "suppressed": that one does.
+ */
+function lastEventOutcomes(record: ProviderSendRecord, lastEvent: string): RecipientOutcome[] | undefined {
+  const kind: OutcomeKind | null =
+    lastEvent === "complained"
+      ? "COMPLAINT"
+      : lastEvent === "suppressed"
+        ? "HARD_BOUNCE"
+        : lastEvent === "bounced"
+          ? "UNDETERMINED_BOUNCE"
+          : null;
+  if (!kind) return undefined;
+  const detail = lastEvent === "suppressed" ? "Suppressed" : undefined;
+  return [...record.to, ...record.cc, ...record.bcc].flatMap((value) => {
+    const address = bareAddress(value);
+    return address ? [{ address, kind, exact: false, ...(detail ? { detail } : {}) }] : [];
+  });
+}
+
+/** The event a polled Resend record amounts to, or null when it adds nothing. */
+export function resendEventFromRecord(record: ProviderSendRecord, checkedAt: Date): DeliveryEvent | null {
+  const lastEvent = record.lastEvent;
+  if (!lastEvent) return null;
+  const status = deliveryStatusByLastEvent[lastEvent];
+  if (!status) return null;
+  const recipients = lastEventOutcomes(record, lastEvent);
+  return {
+    // One event per state a send reaches, however often it is read.
+    providerEventId: `lookup:${record.providerMessageId}:${lastEvent}`,
+    providerMessageId: record.providerMessageId,
+    eventType: `email.${lastEvent}`,
+    status,
+    occurredAt: checkedAt,
+    ...(recipients ? { recipients } : {}),
+  };
+}
+
 const receivedEventSchema = z.object({
   type: z.literal("email.received"),
   created_at: z.string().datetime({ offset: true }).optional(),
@@ -338,6 +397,10 @@ export class ResendSending implements SendingProvider {
       );
     }
     return { providerMessageId: response.data.id };
+  }
+
+  deliveryEventFromRecord(record: ProviderSendRecord, checkedAt: Date): DeliveryEvent | null {
+    return resendEventFromRecord(record, checkedAt);
   }
 
   async lookUp(providerMessageId: string): Promise<ProviderSendRecord | null> {

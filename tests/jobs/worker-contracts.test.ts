@@ -40,6 +40,8 @@ describe("worker contracts", () => {
       "mail.forward_message",
       "mail.delete_draft_attachment_object",
       "sessions.cleanup",
+      "jobs.cleanup",
+      "mail.check_delivery_statuses",
     ];
     expect(Object.keys(jobPayloadSchemas).sort()).toEqual([...types].sort());
     expect(Object.keys(outboxPayloadSchemas)).toEqual(["mail.inbound_receipt.queued"]);

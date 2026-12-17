@@ -132,6 +132,8 @@ BEGIN
            OR (p.proname <> 'merge_sent_copy_threads'
                -- The worker's cleanup of long-ended sessions (see the sessions validation).
                AND NOT (p.proname = 'delete_ended_sessions' AND acl.grantee = 'batmail_worker'::regrole)
+               -- The worker's cleanup of long-finished jobs (see the worker role validation).
+               AND NOT (p.proname = 'delete_finished_jobs' AND acl.grantee = 'batmail_worker'::regrole)
                AND acl.grantee IN ('batmail_web'::regrole, 'batmail_worker'::regrole)))
   ) OR has_function_privilege('batmail_web', 'private.message_search_document(uuid, text, text, text, text)', 'EXECUTE')
      OR has_function_privilege('batmail_worker', 'private.message_search_document(uuid, text, text, text, text)', 'EXECUTE') THEN

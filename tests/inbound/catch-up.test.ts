@@ -40,6 +40,7 @@ vi.mock("@/modules/routing/infrastructure/routing-config", () => ({
 }));
 
 import { catchUpReceivedMail } from "@/modules/inbound/infrastructure/catch-up";
+import { InboundIngestionError } from "@/modules/inbound/infrastructure/inbound-receipts";
 import { testContext } from "../support/context";
 
 const ctx = testContext();
@@ -291,6 +292,25 @@ describe("received-mail catch-up", () => {
     expect(JSON.stringify(mocks.logPrivateError.mock.calls)).not.toContain(
       "private launch plans",
     );
+  });
+
+  it("counts mail another run is storing as in progress, not failed", async () => {
+    mocks.ingest.mockImplementation(async (_ctx, { providerMessageId }) => {
+      if (providerMessageId === "provider-email-3") {
+        throw new InboundIngestionError("INGESTION_ALREADY_PROCESSING");
+      }
+      if (providerMessageId === "provider-email-4") {
+        throw new InboundIngestionError("IDENTICAL_COPY_IN_PROGRESS");
+      }
+      return { status: "imported" };
+    });
+
+    const results = await catchUpReceivedMail(ctx, { receivingFor });
+
+    expect(results).toEqual([
+      expect.objectContaining({ imported: 8, inProgress: 2, failed: 0 }),
+    ]);
+    expect(mocks.logPrivateError).not.toHaveBeenCalled();
   });
 
   it("refuses a provider cursor that does not move", async () => {

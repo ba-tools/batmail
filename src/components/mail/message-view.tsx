@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   ChevronDown,
@@ -42,6 +42,7 @@ import {
 import type { AttachmentInfo, MessageDetail } from "@/components/mail/types";
 import { mailboxDisplayName, parseMailbox } from "@/modules/mailbox/domain/mailbox-address";
 import { SenderAvatar } from "@/components/mail/sender-avatar";
+import { frameHeight, measurableCopy } from "@/components/mail/frame-height";
 
 /** One fully shown message: header, safety bars, body and attachments. */
 export function MessageView({
@@ -115,19 +116,13 @@ export function MessageView({
       )}
       <section aria-label={t("content")} className={cn(fill && "flex min-h-0 flex-1 flex-col")}>
         {!plainText && message.htmlBody ? (
-          <iframe
+          <MailFrame
             // A new frame when remote content loads, so nothing from the
             // blocked version lingers.
             key={remoteContentLoaded || message.senderTrusted ? "remote" : "blocked"}
-            srcDoc={message.htmlBody}
-            sandbox="allow-popups allow-popups-to-escape-sandbox"
-            referrerPolicy="no-referrer"
+            html={message.htmlBody}
             title={t("frameTitle")}
-            className={cn(
-              // Mail is written for a white page, in either theme.
-              "w-full rounded-xl bg-white ring-1 ring-border",
-              fill ? "h-[max(24rem,calc(100dvh-22rem))]" : "h-96",
-            )}
+            fill={fill}
           />
         ) : message.textBody ? (
           <pre className="font-sans text-body leading-relaxed break-words whitespace-pre-wrap">
@@ -141,6 +136,61 @@ export function MessageView({
         <AttachmentList attachments={message.attachments} />
       )}
     </article>
+  );
+}
+
+/**
+ * The mail's HTML, as tall as its content (within the space it may take),
+ * so a short message leaves its attachments and the reply buttons in view.
+ * A longer one scrolls inside the frame, as before.
+ */
+function MailFrame({ html, title, fill }: { html: string; title: string; fill: boolean }) {
+  const copy = measurableCopy(html);
+  const measureRef = useRef<HTMLIFrameElement>(null);
+  const [contentPx, setContentPx] = useState<number | null>(null);
+
+  const measure = useCallback(() => {
+    const height = measureRef.current?.contentDocument?.documentElement.scrollHeight;
+    if (height) setContentPx(height);
+  }, []);
+
+  // The copy reflows with the pane's width.
+  useEffect(() => {
+    const frame = measureRef.current;
+    if (!frame || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  return (
+    <div className={cn("relative", fill && "flex min-h-0 flex-1 flex-col")}>
+      <iframe
+        srcDoc={html}
+        sandbox="allow-popups allow-popups-to-escape-sandbox"
+        referrerPolicy="no-referrer"
+        title={title}
+        style={contentPx === null ? undefined : { height: frameHeight(contentPx, fill) }}
+        className={cn(
+          // Mail is written for a white page, in either theme.
+          "w-full rounded-xl bg-white ring-1 ring-border",
+          contentPx === null && (fill ? "h-[max(24rem,calc(100dvh-22rem))]" : "h-96"),
+        )}
+      />
+      {copy && (
+        // Loads nothing and runs nothing (see frame-height.ts); never seen
+        // or reached by keyboard. Zero tall, so it reports its content's height.
+        <iframe
+          ref={measureRef}
+          srcDoc={copy}
+          sandbox="allow-same-origin"
+          aria-hidden="true"
+          tabIndex={-1}
+          onLoad={measure}
+          className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 w-full border-0"
+        />
+      )}
+    </div>
   );
 }
 

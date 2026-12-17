@@ -63,6 +63,18 @@ vi.mock("@/modules/drafts/infrastructure/draft-service", async (original) =>
     "completeDraftSend",
   ]),
 );
+vi.mock("@/platform/jobs/infrastructure/finished-jobs", async (original) =>
+  workerSide(await original(), [
+    "deleteFinishedJobs",
+    "scheduleJobCleanup",
+  ]),
+);
+vi.mock("@/modules/outbound/infrastructure/delivery-status-checks", async (original) =>
+  workerSide(await original(), [
+    "checkDeliveryStatuses",
+    "scheduleDeliveryStatusChecks",
+  ]),
+);
 vi.mock("@/modules/inbound/infrastructure/catch-up", async (original) =>
   workerSide(await original(), [
     "catchUpReceivedMail",

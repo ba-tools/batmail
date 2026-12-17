@@ -155,7 +155,7 @@ BEGIN
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'private'
     AND has_function_privilege('batmail_worker', p.oid, 'EXECUTE');
-  IF columns IS DISTINCT FROM ARRAY['delete_ended_sessions', 'merge_sent_copy_threads'] THEN
+  IF columns IS DISTINCT FROM ARRAY['delete_ended_sessions', 'delete_finished_jobs', 'merge_sent_copy_threads'] THEN
     RAISE EXCEPTION 'Worker can call private functions: %', columns;
   END IF;
 

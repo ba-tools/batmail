@@ -787,6 +787,8 @@ model DeliveryAttempt {
   startedAt              DateTime?           @map("started_at") @db.Timestamptz
   acceptedAt             DateTime?           @map("accepted_at") @db.Timestamptz
   reconciledAt           DateTime?           @map("reconciled_at") @db.Timestamptz
+  // When the worker last asked the provider how the send went.
+  statusCheckedAt        DateTime?           @map("status_checked_at") @db.Timestamptz
   completedAt            DateTime?           @map("completed_at") @db.Timestamptz
   createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -849,6 +851,8 @@ model Job {
   @@index([queue, status, runAt, priority(sort: Desc), createdAt], map: "idx_jobs_claim")
   @@index([status, createdAt], map: "idx_jobs_status")
   @@index([status, leaseExpiresAt], map: "idx_jobs_abandoned_leases")
+  // The migration adds a partial index of finished jobs (idx_jobs_finished)
+  // for the daily cleanup; Prisma's schema can't express it.
   @@map("jobs")
 }
 
