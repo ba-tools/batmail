@@ -80,7 +80,12 @@ export function dnsRecordPurpose(record: { providerRecord: string; type: string;
   return "other";
 }
 
-/** Found, missing or wrong: confirmed by the provider, else as Batmail's own lookup or the provider has it. */
+/**
+ * Found, missing or wrong. Batmail's own lookup wins when it finds a record
+ * gone or changed, even one the provider verified earlier: a verified
+ * domain is looked up again each hour for exactly that. Otherwise the
+ * provider's word, or the lookup before the provider has looked.
+ */
 export function dnsRecordState({
   status,
   lookupStatus,
@@ -88,6 +93,8 @@ export function dnsRecordState({
   status: string;
   lookupStatus?: string | null;
 }): "found" | "missing" | "wrong" {
+  if (lookupStatus === "WRONG") return "wrong";
+  if (lookupStatus === "MISSING") return "missing";
   if (status !== "VERIFIED" && lookupStatus) {
     return lookupStatus === "FOUND" ? "found" : lookupStatus === "WRONG" ? "wrong" : "missing";
   }

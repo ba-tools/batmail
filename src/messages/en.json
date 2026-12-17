@@ -31,10 +31,10 @@
     },
     "health": {
       "label": "Needs your attention",
-      "provider_key": "{provider} stopped accepting the key of “{name}” ({since}). Mail can't be fetched or sent through it.",
-      "domain_dns": "Some of {domain}'s DNS records are missing or changed ({since}). Mail for it may not arrive or be trusted.",
-      "domain_receiving": "New mail for {domain} can't be fetched ({since}).",
-      "domain_sending": "Mail from {domain} keeps failing to send ({since}).",
+      "provider_key": "{provider} stopped accepting the key of “{name}” (first noticed {since}). Mail can't be fetched or sent through it.",
+      "domain_dns": "Some of {domain}'s DNS records are missing or changed (first noticed {since}). Mail for it may not arrive or be trusted.",
+      "domain_receiving": "New mail for {domain} can't be fetched (first noticed {since}).",
+      "domain_sending": "Mail from {domain} keeps failing to send (first noticed {since}).",
       "unstored_mail": "{count, plural, one {An email} other {# emails}} for {domain} couldn't be stored after several tries. Batmail keeps trying.",
       "fix": {
         "provider_key": "Replace the key",

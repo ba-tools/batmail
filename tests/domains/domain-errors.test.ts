@@ -28,7 +28,11 @@ describe("domain errors in plain words", () => {
     expect(dnsRecordPurpose({ providerRecord: "SPF", type: "TXT", name: "send.x" })).toBe("spf");
     expect(dnsRecordPurpose({ providerRecord: "SPF", type: "MX", name: "send.x" })).toBe("bounceMx");
     expect(dnsRecordPurpose({ providerRecord: "Receiving", type: "MX", name: "x" })).toBe("receiveMx");
-    expect(dnsRecordState({ status: "VERIFIED", lookupStatus: "MISSING" })).toBe("found");
+    // A record gone or changed since the provider verified it shows as such.
+    expect(dnsRecordState({ status: "VERIFIED", lookupStatus: "MISSING" })).toBe("missing");
+    expect(dnsRecordState({ status: "VERIFIED", lookupStatus: "WRONG" })).toBe("wrong");
+    expect(dnsRecordState({ status: "VERIFIED", lookupStatus: "FOUND" })).toBe("found");
+    expect(dnsRecordState({ status: "VERIFIED" })).toBe("found");
     expect(dnsRecordState({ status: "FAILED" })).toBe("wrong");
     expect(dnsRecordState({ status: "PENDING" })).toBe("missing");
     expect(dnsRecordState({ status: "PENDING", lookupStatus: "FOUND" })).toBe("found");
