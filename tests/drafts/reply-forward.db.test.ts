@@ -22,6 +22,7 @@ const storage = vi.hoisted(() => ({
   deleted: [] as string[],
   reads: 0,
   failCopyAfter: Infinity,
+  serve: null as Uint8Array | null,
 }));
 
 vi.mock("@/platform/storage/mail-objects", () => ({
@@ -34,6 +35,7 @@ vi.mock("@/platform/storage/mail-objects", () => ({
   },
   async readMailObject() {
     storage.reads += 1;
+    if (storage.serve) return storage.serve;
     throw new Error("NoSuchKey");
   },
   async deleteMailObject(input: { key: string }) {
@@ -49,7 +51,7 @@ vi.mock("@/platform/storage/mail-objects", () => ({
 
 import { prisma } from "@/platform/db/prisma";
 import { createDraft } from "@/modules/drafts/infrastructure/draft-service";
-import { listDraftAttachments } from "@/modules/drafts/infrastructure/draft-attachments";
+import { checkDraftAttachment, listDraftAttachments } from "@/modules/drafts/infrastructure/draft-attachments";
 import { testContext } from "../support/context";
 
 const ctx = testContext();
@@ -266,6 +268,30 @@ describe("forwards carry the original and its files", () => {
     expect(
       await prisma.auditEvent.count({ where: { action: "mail.draft.attachment.add", targetId: draft.id } }),
     ).toBe(1);
+  });
+
+  it("makes a forwarded file ready to send when no virus scanner is set up", async () => {
+    // The fixture stores a file's checksum as that of its name, so serving the
+    // name's bytes makes the stored copy match.
+    const parentMessageId = await received(f.hello, {
+      files: [{ filename: "plan.pdf", bytes: 8, scanStatus: "UNSCANNED" }],
+    });
+    const draft = await createDraft(ctx, { accountId: f.hello, mode: "forward", parentMessageId });
+    const [row] = await prisma.draftAttachment.findMany({ where: { draftId: draft.id } });
+    storage.serve = new TextEncoder().encode("plan.pdf");
+    try {
+      const noScanner = {
+        scan: vi.fn(async () => ({ status: "UNSCANNED" as const, detailCode: "NO_SCANNER" as const })),
+      };
+      const result = await checkDraftAttachment(ctx, { attachmentId: row.id, scanner: noScanner });
+      expect(result.outcome).toBe("ready");
+    } finally {
+      storage.serve = null;
+    }
+    expect(await prisma.draftAttachment.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({
+      state: "READY",
+      scanStatus: "UNSCANNED",
+    });
   });
 
   it("copies once for a retried create", async () => {

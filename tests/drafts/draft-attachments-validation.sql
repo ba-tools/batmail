@@ -77,6 +77,19 @@ BEGIN
   END;
 
   BEGIN
+    UPDATE public.draft_attachments SET state = 'READY', scan_status = 'INFECTED'
+      WHERE object_key = 'quarantine/validation/1';
+    RAISE EXCEPTION 'An infected file became ready';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+
+  -- With no scanner set up, a checked file is ready, recorded as not scanned.
+  UPDATE public.draft_attachments SET state = 'READY', scan_status = 'UNSCANNED'
+    WHERE object_key = 'quarantine/validation/1';
+  UPDATE public.draft_attachments SET state = 'CHECKING', scan_status = 'PENDING'
+    WHERE object_key = 'quarantine/validation/1';
+
+  BEGIN
     INSERT INTO public.draft_attachments
       (draft_id, filename, declared_content_type, size_bytes, sha256, bucket, object_key)
     VALUES ('01984d40-67d0-7bd1-bb56-34c1442c0099', 'x', 'text/plain', 1, good_sha, 'attachments', 'quarantine/validation/3');
