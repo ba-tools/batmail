@@ -28,6 +28,8 @@ import { scheduleDailyBackup } from "@/modules/operations/infrastructure/schedul
 import { scheduleUpdateCheck } from "@/modules/operations/infrastructure/release-check";
 import { scheduleSessionCleanup } from "@/platform/session/infrastructure/ended-sessions";
 import { scheduleJobCleanup } from "@/platform/jobs/infrastructure/finished-jobs";
+import { scheduleKeyChecks } from "@/modules/providers/infrastructure/key-checks";
+import { scheduleLiveDnsChecks } from "@/modules/domains/infrastructure/live-dns-check";
 import { scheduleDeliveryStatusChecks } from "@/modules/outbound/infrastructure/delivery-status-checks";
 import { checkConfiguredScanner } from "@/modules/attachments/infrastructure/attachment-security";
 import {
@@ -116,6 +118,8 @@ async function main() {
         (taskCtx) => scheduleUpdateCheck(taskCtx),
         (taskCtx) => scheduleSessionCleanup(taskCtx),
         (taskCtx) => scheduleJobCleanup(taskCtx),
+        (taskCtx) => scheduleKeyChecks(taskCtx),
+        (taskCtx) => scheduleLiveDnsChecks(taskCtx),
       ],
       noticeQueueTasks: [
         (taskCtx) => scheduleNoticeQueueReads(taskCtx, environment.noticeQueueIntervalMs),

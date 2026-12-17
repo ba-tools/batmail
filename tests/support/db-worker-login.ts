@@ -75,6 +75,24 @@ vi.mock("@/modules/outbound/infrastructure/delivery-status-checks", async (origi
     "scheduleDeliveryStatusChecks",
   ]),
 );
+vi.mock("@/platform/health/infrastructure/health-signals", async (original) =>
+  workerSide(await original(), [
+    "recordHealthy",
+    "recordUnhealthy",
+  ]),
+);
+vi.mock("@/modules/providers/infrastructure/key-checks", async (original) =>
+  workerSide(await original(), [
+    "checkProviderKeys",
+    "scheduleKeyChecks",
+  ]),
+);
+vi.mock("@/modules/domains/infrastructure/live-dns-check", async (original) =>
+  workerSide(await original(), [
+    "checkLiveDns",
+    "scheduleLiveDnsChecks",
+  ]),
+);
 vi.mock("@/modules/inbound/infrastructure/catch-up", async (original) =>
   workerSide(await original(), [
     "catchUpReceivedMail",

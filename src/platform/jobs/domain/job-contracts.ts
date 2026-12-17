@@ -106,6 +106,10 @@ export const jobPayloadSchemas = {
   "sessions.cleanup": z.object({}).strict(),
   "jobs.cleanup": z.object({}).strict(),
   "mail.check_delivery_statuses": z.object({}).strict(),
+  // Each connection's key, tried at its provider (hourly).
+  "providers.check_keys": z.object({}).strict(),
+  // A verified domain's DNS records, looked up again (hourly).
+  "domains.check_dns": z.object({ domainId: z.string().uuid() }).strict(),
 } as const;
 
 export type WorkerJobType = keyof typeof jobPayloadSchemas;

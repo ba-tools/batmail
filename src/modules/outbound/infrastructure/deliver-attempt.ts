@@ -1,3 +1,4 @@
+import { recordHealthy, recordUnhealthy } from "@/platform/health/infrastructure/health-signals";
 import { suppressFromOutcomes } from "@/modules/deliverability";
 import type { RequestContext } from "@/platform/context";
 import type { RecipientOutcome } from "@/platform/email-providers/recipient-outcomes";
@@ -254,6 +255,10 @@ export async function deliverAttempt(ctx: RequestContext, input: {
       error instanceof ProviderSendError
         ? error
         : new ProviderSendError("AMBIGUOUS", "PROVIDER_OUTCOME_AMBIGUOUS");
+    // Sending from this domain didn't work this time (the warnings count them).
+    await recordUnhealthy({ kind: "domain_sending", subjectId: sendingAccount.domainId, code: failure.code }).catch(
+      () => {},
+    );
     if (failure.category === "AMBIGUOUS") {
       // Never resent automatically: the send may have landed.
       await updateIfOpen(attempt.id, {
@@ -277,6 +282,7 @@ export async function deliverAttempt(ctx: RequestContext, input: {
   }
 
   input.boundaryHooks?.afterProviderAccepted?.();
+  await recordHealthy({ kind: "domain_sending", subjectId: sendingAccount.domainId }).catch(() => {});
   await prisma.$transaction(async (transaction) => {
     await lockDeliveryCorrelation(transaction, attempt.provider, providerMessageId);
     // Workers racing on one attempt get the same answer for the same key;

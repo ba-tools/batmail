@@ -49,7 +49,10 @@ import { runScheduledBackup } from "@/modules/operations/infrastructure/schedule
 import { checkForUpdate } from "@/modules/operations/infrastructure/release-check";
 import { deleteEndedSessions } from "@/platform/session/infrastructure/ended-sessions";
 import { deleteFinishedJobs } from "@/platform/jobs/infrastructure/finished-jobs";
+import { recordHealthy, recordUnhealthy } from "@/platform/health/infrastructure/health-signals";
 import { checkDeliveryStatuses } from "@/modules/outbound/infrastructure/delivery-status-checks";
+import { checkProviderKeys } from "@/modules/providers/infrastructure/key-checks";
+import { checkLiveDns } from "@/modules/domains/infrastructure/live-dns-check";
 
 
 
@@ -108,8 +111,12 @@ async function fetchRecentMail(ctx: RequestContext, domainId: string) {
   try {
     await catchUpReceivedMail(ctx, { domainId, recentOnly: true });
   } catch (error) {
-    logPrivateError("mail_fetch_failed", { domainId, errorCode: classifyInboundError(error).code });
+    const code = classifyInboundError(error).code;
+    logPrivateError("mail_fetch_failed", { domainId, errorCode: code });
+    await recordUnhealthy({ kind: "domain_receiving", subjectId: domainId, code }).catch(() => {});
+    return;
   }
+  await recordHealthy({ kind: "domain_receiving", subjectId: domainId }).catch(() => {});
 }
 
 async function catchUpDomain(ctx: RequestContext, job: ClaimedJob) {
@@ -120,7 +127,20 @@ async function catchUpDomain(ctx: RequestContext, job: ClaimedJob) {
       await fetchRecentMail(ctx, payload.domainId);
       return;
     }
-    const results = await catchUpReceivedMail(ctx, { domainId: payload.domainId, pollingOnly });
+    let results;
+    try {
+      results = await catchUpReceivedMail(ctx, { domainId: payload.domainId, pollingOnly });
+    } catch (error) {
+      // The provider couldn't be read at all (single emails that fail are
+      // counted from their receipts instead).
+      await recordUnhealthy({
+        kind: "domain_receiving",
+        subjectId: payload.domainId,
+        code: classifyInboundError(error).code,
+      }).catch(() => {});
+      throw error;
+    }
+    await recordHealthy({ kind: "domain_receiving", subjectId: payload.domainId }).catch(() => {});
     // A catch-up also reads the domain's notice queues (SES).
     if (!pollingOnly) await readNoticeQueues(ctx, { domainId: payload.domainId, correlationId: ctx.correlationId });
     if (results.some((result) => result.failed > 0)) {
@@ -319,6 +339,16 @@ export async function handleWorkerJob(ctx: RequestContext, job: ClaimedJob) {
     if (job.type === "jobs.cleanup") {
       parseJobPayload("jobs.cleanup", job.payload);
       await deleteFinishedJobs(ctx);
+      return;
+    }
+    if (job.type === "providers.check_keys") {
+      parseJobPayload("providers.check_keys", job.payload);
+      await checkProviderKeys(ctx);
+      return;
+    }
+    if (job.type === "domains.check_dns") {
+      const payload = parseJobPayload("domains.check_dns", job.payload);
+      await checkLiveDns(ctx, payload.domainId);
       return;
     }
     if (job.type === "mail.check_delivery_statuses") {

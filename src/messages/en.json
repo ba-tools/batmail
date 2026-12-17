@@ -28,6 +28,26 @@
       "label": "label",
       "after": "on or after a day",
       "before": "before a day"
+    },
+    "health": {
+      "label": "Needs your attention",
+      "provider_key": "{provider} stopped accepting the key of “{name}” ({since}). Mail can't be fetched or sent through it.",
+      "domain_dns": "Some of {domain}'s DNS records are missing or changed ({since}). Mail for it may not arrive or be trusted.",
+      "domain_receiving": "New mail for {domain} can't be fetched ({since}).",
+      "domain_sending": "Mail from {domain} keeps failing to send ({since}).",
+      "unstored_mail": "{count, plural, one {An email} other {# emails}} for {domain} couldn't be stored after several tries. Batmail keeps trying.",
+      "fix": {
+        "provider_key": "Replace the key",
+        "domain_dns": "See the records",
+        "domain_receiving": "Check the domain",
+        "domain_sending": "Check the domain",
+        "unstored_mail": "See the activity"
+      },
+      "provider": {
+        "resend": "Resend",
+        "cloudflare": "Cloudflare",
+        "ses": "Amazon SES"
+      }
     }
   },
   "account": {

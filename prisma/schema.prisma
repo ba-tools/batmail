@@ -1131,3 +1131,18 @@ model InstallState {
 
   @@map("install_state")
 }
+
+/// What keeps failing, for the app's warnings: one row per signal and
+/// subject (a connection or a domain), counting failures in a row.
+model HealthSignal {
+  kind            String    @db.VarChar(32)
+  subjectId       String    @map("subject_id") @db.Uuid
+  failures        Int       @default(0)
+  failingSince    DateTime? @map("failing_since") @db.Timestamptz
+  lastFailureCode String?   @map("last_failure_code") @db.VarChar(64)
+  lastOkAt        DateTime? @map("last_ok_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@id([kind, subjectId], map: "health_signals_pkey")
+  @@map("health_signals")
+}

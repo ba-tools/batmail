@@ -1,6 +1,6 @@
 import { prisma } from "@/platform/db/prisma";
 import type { RequestContext } from "@/platform/context";
-import { logPrivateError } from "@/platform/telemetry/safe-logging";
+import { describeErrorForLog, logPrivateError } from "@/platform/telemetry/safe-logging";
 import { ingestInboundEmail } from "@/modules/inbound/infrastructure/inbound-pipeline";
 import { InboundIngestionError } from "@/modules/inbound/infrastructure/inbound-receipts";
 import { loadRoutingConfig, mayDeliver } from "@/modules/routing";
@@ -242,10 +242,13 @@ export async function catchUpReceivedMail(
             continue;
           }
           result.failed += 1;
+          const code = errorCode(error);
           logPrivateError("inbound_catch_up_item_failed", {
             domainId: domain.id,
             provider,
-            errorCode: errorCode(error),
+            errorCode: code,
+            // An unexpected failure says where it happened (never the mail itself).
+            ...(code === "INBOUND_PROCESSING_FAILED" ? { error: describeErrorForLog(error) } : {}),
           });
         }
       }

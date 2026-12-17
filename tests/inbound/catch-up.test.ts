@@ -23,7 +23,8 @@ vi.mock("@/platform/db/prisma", () => ({
   },
 }));
 
-vi.mock("@/platform/telemetry/safe-logging", () => ({
+vi.mock("@/platform/telemetry/safe-logging", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/platform/telemetry/safe-logging")>()),
   logPrivateError: mocks.logPrivateError,
 }));
 
@@ -268,7 +269,7 @@ describe("received-mail catch-up", () => {
     expect(mocks.ingest).toHaveBeenCalledTimes(3);
   });
 
-  it("counts a failed email and logs only its error code", async () => {
+  it("counts a failed email and logs its error code and where it failed, never its text", async () => {
     mocks.ingest.mockImplementation(async (_ctx, { providerMessageId }) => {
       if (providerMessageId === "provider-email-3") {
         throw new Error("Subject: private launch plans");
@@ -287,6 +288,7 @@ describe("received-mail catch-up", () => {
         domainId: "domain-a",
         provider: "resend",
         errorCode: "INBOUND_PROCESSING_FAILED",
+        error: expect.objectContaining({ name: "Error" }),
       },
     );
     expect(JSON.stringify(mocks.logPrivateError.mock.calls)).not.toContain(

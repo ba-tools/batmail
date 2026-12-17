@@ -1,3 +1,4 @@
+import { recordHealthy } from "@/platform/health/infrastructure/health-signals";
 import crypto from "node:crypto";
 import type { RequestContext } from "@/platform/context";
 import { Prisma } from "@/generated/prisma/client";
@@ -558,6 +559,8 @@ export async function rotateProviderConnectionKey(
       where: { id },
       data: { capabilities, checkedAt: now },
     });
+    // The new key was just checked: a warning about the old one goes.
+    await recordHealthy({ kind: "provider_key", subjectId: id }, transaction, now);
     await appendAuditEvent(transaction, ctx, {
       action: "provider_connection.key.rotate",
       targetType: "provider_connection",

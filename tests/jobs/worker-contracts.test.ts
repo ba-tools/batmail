@@ -42,6 +42,8 @@ describe("worker contracts", () => {
       "sessions.cleanup",
       "jobs.cleanup",
       "mail.check_delivery_statuses",
+      "providers.check_keys",
+      "domains.check_dns",
     ];
     expect(Object.keys(jobPayloadSchemas).sort()).toEqual([...types].sort());
     expect(Object.keys(outboxPayloadSchemas)).toEqual(["mail.inbound_receipt.queued"]);

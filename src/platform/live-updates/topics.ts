@@ -5,7 +5,7 @@ export const LIVE_CHANNEL = "batmail_live";
  * What changed, never how: a topic tells the browser what to refetch.
  * The database triggers publish "mailbox" for every mailbox change.
  */
-export const LIVE_TOPICS = ["mailbox", "drafts", "settings"] as const;
+export const LIVE_TOPICS = ["mailbox", "drafts", "settings", "health"] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 
 export function isLiveTopic(value: string): value is LiveTopic {

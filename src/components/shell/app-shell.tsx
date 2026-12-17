@@ -15,6 +15,7 @@ import { MailSidebar } from "@/components/shell/mail-sidebar";
 import { ShellStateProvider } from "@/components/shell/shell-state";
 import { ShortcutsDialog } from "@/components/shell/shortcuts-dialog";
 import { TopBar } from "@/components/shell/top-bar";
+import { HealthWarnings } from "@/components/shell/health-warnings";
 import { OnboardingProvider, useOnboarding } from "@/components/onboarding/onboarding-context";
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
 import { showsStepper, type OnboardingView } from "@/modules/onboarding/domain/onboarding";
@@ -106,6 +107,7 @@ function ShellBody({
             className="relative flex h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-background"
           >
             <TopBar account={account} mailbox={mailbox} />
+            <HealthWarnings />
             <main id="main-content" tabIndex={-1} className="relative min-h-0 flex-1 overflow-hidden outline-none">
               <div key={area(pathname)} className="h-full animate-area-in">
                 {children}

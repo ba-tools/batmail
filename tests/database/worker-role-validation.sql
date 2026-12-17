@@ -37,7 +37,8 @@ DECLARE
     'audit_events', 'INSERT',
     'vault_items', 'SELECT,DELETE',
     'backup_settings', 'SELECT',
-    'release_checks', 'SELECT,INSERT,UPDATE'
+    'release_checks', 'SELECT,INSERT,UPDATE',
+    'health_signals', 'SELECT,INSERT,UPDATE'
   );
   table_row RECORD;
   held TEXT;

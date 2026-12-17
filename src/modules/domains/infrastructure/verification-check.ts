@@ -20,6 +20,7 @@ import {
 } from "./domain-control";
 import { lockDomainSwitch } from "./domain-lock";
 import { lookUpRecords } from "./record-lookup";
+import { checkLiveDns } from "./live-dns-check";
 
 /** Domains whose DNS records are due to be looked up. */
 export function dueForDnsCheck(now: Date) {
@@ -64,7 +65,13 @@ export async function startDomainCheck(ctx: RequestContext, domainId: string) {
     select: { name: true, verified: true },
   });
   if (!domain) throw new DomainControlError("DOMAIN_NOT_FOUND", 404);
-  if (domain.verified) return verifyDomainControl(ctx, domainId);
+  if (domain.verified) {
+    // The owner may have just put a record back: its warning goes now.
+    await checkLiveDns(ctx, domainId).catch((error: unknown) =>
+      logPrivateError("domain_dns_check_failed", { domainId, errorCode: error instanceof Error ? error.name : "UNKNOWN" }),
+    );
+    return verifyDomainControl(ctx, domainId);
+  }
   const release = beginProviderWork(ctx, domain.name);
   try {
     const now = new Date();

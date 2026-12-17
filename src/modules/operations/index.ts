@@ -26,3 +26,4 @@ export { loadDatabaseDirect, queryValues, withDirectSnapshot } from "./infrastru
 export { s3ObjectStore, storageSettingsFrom } from "./infrastructure/object-store";
 export { checkForUpdate, getUpdateStatus, scheduleUpdateCheck, UPDATE_CHECK_JOB } from "./infrastructure/release-check";
 export { runScheduledBackup, scheduleDailyBackup } from "./infrastructure/scheduled-backup";
+export { listHealthWarnings, type HealthWarning } from "./infrastructure/health-warnings";
