@@ -128,6 +128,9 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP/install:/install" batmail-app:ci \
             init --yes --app-url http://localhost:3000 --public-address none --no-clamav --image batmail-app --release ci
           cp .github/memory-limits.yaml "$RUNNER_TEMP/install/compose.override.yaml"
+          # The app runs as user id 1000; the runner's id differs, so hand it the backups
+          # folder as the install guide says.
+          sudo chown 1000 "$RUNNER_TEMP/install/backups"
       - name: Start within 1 GB of memory
         working-directory: ${{ runner.temp }}/install
         run: docker compose up -d --wait --wait-timeout 300
@@ -137,7 +140,7 @@ jobs:
         working-directory: ${{ runner.temp }}/install
         run: |
           docker compose run --rm migrate backup --out /backups/check.backup
-          test -s backups/check.backup
+          sudo test -s backups/check.backup
       - name: Memory in use
         if: always()
         run: docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'
