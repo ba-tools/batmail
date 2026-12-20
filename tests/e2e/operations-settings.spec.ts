@@ -33,6 +33,7 @@ function backupView(): BackupView {
       errorCode: null,
     },
     running: false,
+    staysHere: true,
   };
 }
 
@@ -71,6 +72,8 @@ async function mockOperations(page: Page) {
         ...state.backups,
         ...rest,
         bucketSecretStored: Boolean(state.backups.bucketSecretStored) || secret,
+        // As the server decides it: another service's address is away from this machine.
+        staysHere: rest.destination === "FOLDER" || !rest.bucketEndpoint,
       };
       return json(route, { data: state.backups });
     }
@@ -115,6 +118,10 @@ test("Backups shows the last backup, saves where they go, and backs up now", asy
   const section = page.getByRole("region", { name: "Backups" });
   await expect(section.getByText(/Last backup .*5\.2 MB/)).toBeVisible();
   await expect(section.getByText("Saved as /backups/batmail-scheduled-20261210T030000Z.backup")).toBeVisible();
+  // Kept beside Batmail, it says so plainly.
+  const where = section.getByTestId("backups-where");
+  await expect(where).toHaveText(/^Kept only on this machine, in \/backups\. If its disk fails/);
+  await expect(where).toHaveAttribute("data-stays-here", "true");
   await expect(section.getByRole("link", { name: "How to restore a backup" })).toHaveAttribute(
     "href",
     /\/docs\/backups\.md$/,
@@ -144,6 +151,8 @@ test("Backups shows the last backup, saves where they go, and backs up now", asy
   });
   await expect(section.getByLabel("Secret access key")).toHaveValue("");
   await expect(section.getByText("Stored. Type a new one to replace it.")).toBeVisible();
+  await expect(where).toHaveText("Kept in the bucket batmail-backups, away from this machine.");
+  await expect(where).toHaveAttribute("data-stays-here", "false");
   await expectAccessible(page);
 
   await section.getByRole("button", { name: "Back up now" }).click();
@@ -151,6 +160,14 @@ test("Backups shows the last backup, saves where they go, and backs up now", asy
   await expect(section.getByText("Backing up…")).toBeVisible();
   await expect(section.getByRole("button", { name: "Back up now" })).toBeDisabled();
   expect(state.runs).toBe(1);
+});
+
+test("Backups in the install's own storage still count as this machine", async ({ page }) => {
+  state.backups = { ...state.backups, destination: "BUCKET", bucketName: "batmail-backups", bucketEndpoint: null };
+  await openSettings(page);
+  const where = page.getByRole("region", { name: "Backups" }).getByTestId("backups-where");
+  await expect(where).toHaveText(/^Kept only on this machine, in the bucket batmail-backups of the storage beside Batmail\./);
+  await expect(where).toHaveAttribute("data-stays-here", "true");
 });
 
 test("Settings#backups lands on Backups", async ({ page }) => {

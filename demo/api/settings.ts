@@ -1,6 +1,7 @@
 // Settings, signed-in browsers, devices, the guided setup and operations.
 
 import { applyUpdate, type OnboardingUpdate, type OnboardingView } from "@/modules/onboarding/domain/onboarding";
+import { backupsStayOnThisMachine } from "@/modules/operations/domain/backup-settings";
 import { APP_VERSION } from "@/platform/config/version";
 import { ago, domains } from "./world";
 import { ok, type Handler } from "./reply";
@@ -39,6 +40,7 @@ const backups = {
     errorCode: null,
   },
   running: false,
+  staysHere: true,
 };
 
 const devices = [
@@ -128,6 +130,8 @@ export const settingsRoutes: Handler = (call) => {
           bucketSecretStored: Boolean(body.bucketSecretAccessKey) || backups.bucketSecretStored,
         });
         delete (backups as Record<string, unknown>).bucketSecretAccessKey;
+        // The demo's install keeps its own storage beside it, as a default install does.
+        backups.staysHere = backupsStayOnThisMachine(backups.destination, backups.bucketEndpoint, "http://s3:8333");
       }
       return ok({ data: backups });
     }

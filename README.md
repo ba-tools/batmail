@@ -11,6 +11,9 @@ by [BA Tools](https://batools.org/)
 yourself. It sends and receives through a mail provider you already have an account with, so there
 is no mail server to look after, and your mail stays in your own database.
 
+**[Try the demo](https://batmail.vercel.app)**: the real app with made-up mail, in your browser.
+Nothing you do there leaves it.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/inbox-dark.png">
   <img src="docs/images/inbox-light.png" alt="The Batmail inbox, with a conversation open beside the list">
@@ -56,6 +59,31 @@ This is an early version, and things can still change from one version to the ne
 
 Beta means it is complete and covered by automated tests, but hasn't been proven with real mail
 yet. [Domains and providers](docs/domains-and-providers.md) has the permissions each key needs.
+
+### What it costs
+
+Batmail is free and sets no limits of its own. You pay for the machine it runs on, and your
+provider's prices apply:
+
+- **Resend:** the free plan covers 3 domains and 3,000 emails a month, at most 100 a day. Mail you
+  receive counts as well as mail you send. Pro is $20 a month for 10 domains and 50,000 emails,
+  and each further 100 domains are $20 a month. [Resend's prices](https://resend.com/pricing),
+  checked 21 December 2026.
+- **Cloudflare:** receiving is included in the free plan. Sending to any address needs the Workers
+  Paid plan, with 3,000 emails a month included, then $0.35 per 1,000.
+  [Cloudflare's prices](https://developers.cloudflare.com/email-service/platform/pricing/).
+- **Amazon SES:** $0.10 per 1,000 emails sent and per 1,000 received, with small extra charges for
+  attachments and long incoming mail. [Amazon's prices](https://aws.amazon.com/ses/pricing/).
+
+### Known limits
+
+- **Through Resend or Amazon SES, new mail and delivery updates can take up to a minute to
+  appear.** Batmail checks for them every minute, which is why it needs no public address.
+  Cloudflare announces mail the moment it arrives, and needs a
+  [public address](docs/public-address.md) for that.
+- **Backups stay on the machine that runs Batmail** until you choose a bucket on another service.
+  If that machine's disk fails, backups kept on it go with it, so add a bucket: the setup's last
+  step and **Settings → Backups** both offer it. See [Backups and restore](docs/backups.md).
 
 ## Install
 

@@ -10,6 +10,7 @@ import { publish } from "@/platform/live-updates";
 import { createVaultItem, deleteVaultItem } from "@/platform/vault";
 import {
   backupSettingsInput,
+  backupsStayOnThisMachine,
   DEFAULT_KEEP_COUNT,
   type BackupSettingsView,
 } from "@/modules/operations/domain/backup-settings";
@@ -86,6 +87,7 @@ export async function getBackupSettings(ctx: RequestContext): Promise<BackupSett
     keepCount: settings.keepCount,
     last,
     running,
+    staysHere: backupsStayOnThisMachine(settings.destination, settings.bucketEndpoint, process.env.S3_ENDPOINT),
   };
 }
 

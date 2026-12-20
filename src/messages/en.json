@@ -1865,8 +1865,11 @@
       "installManual": "Use your browser's menu: Install, or Add to Home Screen.",
       "installed": "Batmail is installed on this device.",
       "backupsTitle": "Backups",
-      "backupsBody": "Check where scheduled backups go, so a lost disk doesn't lose your mail.",
+      "backupsBody": "Batmail backs up your mail every day. Keep the backups away from this machine, so a lost disk doesn't lose your mail too.",
       "backupsLink": "Open backup settings",
+      "backupsAdd": "Add a bucket",
+      "backupsDialogTitle": "Keep backups in a bucket",
+      "backupsDialogBody": "A bucket on another S3-compatible service, such as Amazon S3 or Cloudflare R2. Batmail writes each day's backup there, encrypted.",
       "finish": "Go to your inbox"
     },
     "settings": {
@@ -1922,6 +1925,9 @@
     "backups": {
       "title": "Backups",
       "description": "Once a day Batmail writes an encrypted copy of your mail, addresses and settings. Restoring one needs BACKUP_ENCRYPTION_KEY and VAULT_MASTER_KEY from the install's .env file, so keep both somewhere safe.",
+      "whereFolder": "Kept only on this machine, in {folder}. If its disk fails, the backups go with it. Choose a bucket on another service to keep them somewhere else.",
+      "whereHereBucket": "Kept only on this machine, in the bucket {bucket} of the storage beside Batmail. If its disk fails, the backups go with it. Give the bucket the address of another service to keep them somewhere else.",
+      "whereBucket": "Kept in the bucket {bucket}, away from this machine.",
       "enabled": "Back up every day",
       "destination": "Where backups go",
       "folder": "A folder",

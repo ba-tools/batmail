@@ -68,4 +68,32 @@ export type BackupSettingsView = {
   last: BackupRunView | null;
   /** A backup is waiting or running now. */
   running: boolean;
+  /** Backups stay on the machine that runs Batmail: lose its disk, lose them too. */
+  staysHere: boolean;
 };
+
+const SAME_MACHINE_HOSTS = new Set(["localhost", "::1", "0.0.0.0", "host.docker.internal"]);
+
+/**
+ * Whether backups stay on the machine that runs Batmail. A folder does. A
+ * bucket does when its storage runs beside Batmail: the install's own
+ * storage (`installStorageEndpoint`, a Compose service such as `s3`) or any
+ * one-word or loopback address. Anything else is taken to be elsewhere.
+ */
+export function backupsStayOnThisMachine(
+  destination: "FOLDER" | "BUCKET",
+  bucketEndpoint: string | null,
+  installStorageEndpoint: string | undefined,
+) {
+  if (destination === "FOLDER") return true;
+  const endpoint = bucketEndpoint?.trim() || installStorageEndpoint?.trim();
+  if (!endpoint) return true;
+  let host: string;
+  try {
+    host = new URL(endpoint).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  } catch {
+    return true;
+  }
+  if (SAME_MACHINE_HOSTS.has(host) || host.endsWith(".localhost") || /^127\./.test(host)) return true;
+  return !host.includes(".") && !host.includes(":");
+}

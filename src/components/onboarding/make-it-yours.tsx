@@ -6,6 +6,15 @@ import { useTranslations } from "next-intl";
 import { BellRing, CircleCheck, DatabaseBackup, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { BackupsForm, BackupsWhere } from "@/components/settings/backups-section";
 import { hasInstallPrompt, promptInstall } from "@/lib/pwa-install";
 import {
   currentSubscription,
@@ -17,6 +26,7 @@ import {
   subscribe,
 } from "@/lib/push-client";
 import { apiFetch } from "@/platform/http/client-fetch";
+import type { BackupSettingsView } from "@/modules/operations/domain/backup-settings";
 
 type Environment = {
   supported: boolean;
@@ -174,20 +184,66 @@ export function MakeItYours() {
             </p>
           )}
         </li>
-        <li className="flex flex-col gap-2 rounded-2xl border bg-card p-5">
-          <h2 className="flex items-center gap-2 font-medium">
-            <DatabaseBackup className="size-4 text-muted-foreground" aria-hidden="true" />
-            {t("personalize.backupsTitle")}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t("personalize.backupsBody")}</p>
-          <Link href="/admin/settings#backups" className="w-fit py-1 text-sm text-primary underline underline-offset-4">
-            {t("personalize.backupsLink")}
-          </Link>
-        </li>
+        <BackupsCard />
       </ul>
       <Button asChild size="lg" className="self-center rounded-full px-5">
         <Link href="/">{t("personalize.finish")}</Link>
       </Button>
     </section>
+  );
+}
+
+/** Where backups go now, and a bucket added here when they stay on this machine. */
+function BackupsCard() {
+  const t = useTranslations("onboarding");
+  const [view, setView] = useState<BackupSettingsView | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    apiFetch("/api/operations/backups", { cache: "no-store" })
+      .then(async (response) => (response.ok ? ((await response.json()) as { data?: BackupSettingsView }) : null))
+      .then((body) => {
+        if (typeof body?.data?.keepCount === "number") setView(body.data);
+      })
+      .catch(() => {});
+  }, []);
+
+  return (
+    <li className="flex flex-col gap-2 rounded-2xl border bg-card p-5" data-testid="personalize-backups">
+      <h2 className="flex items-center gap-2 font-medium">
+        <DatabaseBackup className="size-4 text-muted-foreground" aria-hidden="true" />
+        {t("personalize.backupsTitle")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("personalize.backupsBody")}</p>
+      {view ? <BackupsWhere view={view} /> : null}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {view?.staysHere ? (
+          <Dialog open={adding} onOpenChange={setAdding}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="w-fit">
+                {t("personalize.backupsAdd")}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+              <DialogHeader>
+                <DialogTitle>{t("personalize.backupsDialogTitle")}</DialogTitle>
+                <DialogDescription>{t("personalize.backupsDialogBody")}</DialogDescription>
+              </DialogHeader>
+              <BackupsForm
+                view={view}
+                startWith="BUCKET"
+                onSaved={(saved) => {
+                  setView(saved);
+                  setAdding(false);
+                }}
+              />
+            </DialogContent>
+          </Dialog>
+        ) : null}
+        <Link href="/admin/settings#backups" className="w-fit py-1 text-sm text-primary underline underline-offset-4">
+          {t("personalize.backupsLink")}
+        </Link>
+      </div>
+    </li>
   );
 }

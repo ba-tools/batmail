@@ -32,6 +32,26 @@ type Options = {
   bareDomain?: boolean;
   /** Providers connected before (with or without a domain). */
   connected?: Array<"cloudflare" | "resend">;
+  /** Where backups go: this machine's folder unless said otherwise. */
+  backups?: Record<string, unknown>;
+};
+
+/** Backup settings as a new install has them: a folder on this machine. */
+const folderBackups = {
+  enabled: true,
+  destination: "FOLDER",
+  folderPath: null,
+  defaultFolder: "/backups",
+  bucketName: null,
+  bucketPrefix: null,
+  bucketEndpoint: null,
+  bucketRegion: null,
+  bucketAccessKeyId: null,
+  bucketSecretStored: false,
+  keepCount: 7,
+  last: null,
+  running: false,
+  staysHere: true,
 };
 
 type Ways = { receiving: boolean; sending: boolean };
@@ -148,6 +168,8 @@ async function mockApi(page: Page, options: Options = {}) {
     addressError: null as number | null,
     /** Whether the install has a public address (changes after init and a restart). */
     publicAddress: options.publicAddress ?? true,
+    backups: { ...folderBackups, ...options.backups } as Record<string, unknown>,
+    backupBodies: [] as Record<string, unknown>[],
   };
   const setup = () =>
     setupStage(
@@ -258,6 +280,17 @@ async function mockApi(page: Page, options: Options = {}) {
       return json(route, { data: [], pagination: { limit: 50, total: 0, hasMore: false, nextCursor: null } });
     }
     if (path === "/api/push/config") return json(route, { enabled: false, publicKey: null });
+    if (path === "/api/operations/backups") {
+      if (method === "PUT") {
+        const { bucketSecretAccessKey: _secret, ...body } = request.postDataJSON() as Record<string, unknown>;
+        void _secret;
+        state.backupBodies.push(body);
+        // As the server decides it: another service's address is away from this machine.
+        const staysHere = body.destination === "FOLDER" || !body.bucketEndpoint;
+        state.backups = { ...state.backups, ...body, bucketSecretStored: true, staysHere };
+      }
+      return json(route, { data: state.backups });
+    }
     return json(route, { data: [] });
   });
   return { requests, state };
@@ -854,6 +887,59 @@ test("a mailbox made before can still change its name and signature, but not its
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(heading(page, "Make it yours")).toBeVisible();
   expect(api.state.addressBodies.at(-1)).toEqual({ displayName: "Example", signatureHtml: null });
+});
+
+async function reachMakeItYours(page: Page, backups?: Record<string, unknown>) {
+  const api = await mockApi(page, {
+    setUp: { receiving: true, sending: true },
+    progress: { status: "open", step: "address", completed: ["domain", "connect", "address"], domainId, addressId },
+    backups,
+  });
+  await page.goto("/setup");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(heading(page, "Make it yours")).toBeVisible();
+  return api;
+}
+
+test("the last step says backups stay on this machine, and adds a bucket there", async ({ page }) => {
+  const api = await reachMakeItYours(page);
+  const card = page.getByTestId("personalize-backups");
+  const where = card.getByTestId("backups-where");
+  await expect(where).toHaveText(/^Kept only on this machine, in \/backups\./);
+  await expect(where).toHaveAttribute("data-stays-here", "true");
+
+  await card.getByRole("button", { name: "Add a bucket" }).click();
+  const dialog = page.getByRole("dialog", { name: "Keep backups in a bucket" });
+  await expect(dialog.getByRole("radio", { name: "A bucket" })).toBeChecked();
+  await dialog.getByLabel("Bucket name").fill("batmail-backups");
+  await dialog.getByLabel("Storage address").fill("https://s3.example.com");
+  await dialog.getByLabel("Access key ID").fill("AKIAEXAMPLE");
+  await dialog.getByLabel("Secret access key").fill("secret-key-that-stays-private");
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(where).toHaveText("Kept in the bucket batmail-backups, away from this machine.");
+  await expect(where).toHaveAttribute("data-stays-here", "false");
+  await expect(card.getByRole("button", { name: "Add a bucket" })).toHaveCount(0);
+  expect(api.state.backupBodies.at(-1)).toMatchObject({
+    destination: "BUCKET",
+    bucketName: "batmail-backups",
+    bucketEndpoint: "https://s3.example.com",
+  });
+});
+
+test("the last step says when backups already go to a bucket elsewhere", async ({ page }) => {
+  await reachMakeItYours(page, {
+    destination: "BUCKET",
+    bucketName: "nightly",
+    bucketEndpoint: "https://s3.example.com",
+    staysHere: false,
+  });
+  const card = page.getByTestId("personalize-backups");
+  await expect(card.getByTestId("backups-where")).toHaveText("Kept in the bucket nightly, away from this machine.");
+  await expect(card.getByRole("button", { name: "Add a bucket" })).toHaveCount(0);
+  await expect(card.getByRole("link", { name: "Open backup settings" })).toBeVisible();
 });
 
 test("Settings reopens the guided setup to add another domain", async ({ page }) => {

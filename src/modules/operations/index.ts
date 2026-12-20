@@ -2,7 +2,7 @@
 // before migrations), the update notice, and checking a webhook address.
 export { backupFileName, backupsToRemove, BEFORE_MIGRATIONS_KEEP, isBackupName } from "./domain/backup-names";
 export { BackupFormatError, BackupWriter, parseBackupKey, readBackup } from "./domain/backup-format";
-export { backupSettingsInput, type BackupSettingsView } from "./domain/backup-settings";
+export { backupSettingsInput, backupsStayOnThisMachine, type BackupSettingsView } from "./domain/backup-settings";
 export { isNewer, newestRelease, parseVersion, updateCheckEnabled } from "./domain/release-check";
 export { webhookAddressProblem } from "./domain/webhook-address";
 export {

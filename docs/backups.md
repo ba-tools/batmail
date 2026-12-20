@@ -1,5 +1,10 @@
 # Backups and restore
 
+**Keep your backups away from the machine that runs Batmail.** Out of the box, daily backups go to
+the install's `backups` folder, on the same disk as your mail: if that disk fails, the backups go
+with it. Choose a bucket on another S3-compatible service, such as Amazon S3 or Cloudflare R2, in
+**Settings → Backups** or in the setup's last step. Both say where backups are kept now.
+
 A Batmail backup is one encrypted file holding the database (your mail, addresses, settings and
 the provider keys, still encrypted with the vault key) and every stored mail file the database
 refers to: raw messages, bodies and attachments. Signed-in browsers are left out: after a
