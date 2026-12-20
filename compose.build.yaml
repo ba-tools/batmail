@@ -1,0 +1,19 @@
+# Builds Batmail's image from this checkout instead of pulling the published
+# one. Turn it on in .env:
+#
+#   COMPOSE_FILE=compose.yaml:compose.build.yaml
+#
+# then start or update with: docker compose up -d --build --wait
+# Building needs more memory than running Batmail does, for a few minutes.
+
+x-local: &local
+  image: batmail-app:local
+
+services:
+  migrate:
+    <<: *local
+    build: .
+  web:
+    <<: *local
+  worker:
+    <<: *local

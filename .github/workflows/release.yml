@@ -1,0 +1,193 @@
+name: Release image
+
+# A published GitHub release builds Batmail's image for amd64 and arm64 and
+# pushes it to ghcr.io/ba-tools/batmail, with build provenance and an SBOM.
+# Tags: the exact version, then (not for a pre-release) the minor, major and
+# latest tags. The release's tag must match package.json.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/ba-tools/batmail
+
+jobs:
+  version:
+    name: Read the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tags: ${{ steps.version.outputs.tags }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          version="${TAG#v}"
+          package=$(node -p "require('./package.json').version")
+          if [ "$version" != "$package" ]; then
+            echo "::error::The tag $TAG doesn't match package.json ($package)."
+            exit 1
+          fi
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::$version is not a version such as 1.2.3 or 1.2.3-rc.1."
+            exit 1
+          fi
+          tags="$IMAGE:$version"
+          if [ "$PRERELEASE" != "true" ] && echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            tags="$tags,$IMAGE:${version%.*},$IMAGE:${version%%.*},$IMAGE:latest"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "Tags: $tags"
+
+  build:
+    name: Build for ${{ matrix.platform }}
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+            name: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            name: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          provenance: mode=max
+          sbom: true
+          labels: |
+            org.opencontainers.image.title=Batmail
+            org.opencontainers.image.description=Self-hosted mail for all your domains, by BA Tools
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+      - name: Keep the digest
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.name }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Tag and attest the image
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Make one image for both platforms, with its tags
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          TAGS: ${{ needs.version.outputs.tags }}
+        run: |
+          args=()
+          IFS=, read -ra tags <<< "$TAGS"
+          for tag in "${tags[@]}"; do args+=(-t "$tag"); done
+          for digest in *; do args+=("$IMAGE@sha256:$digest"); done
+          docker buildx imagetools create "${args[@]}"
+      - id: digest
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.digest.outputs.digest }}
+          push-to-registry: true
+
+  check:
+    name: Install from the published image (${{ matrix.name }})
+    needs: [version, publish]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            name: amd64
+          - runner: ubuntu-24.04-arm
+            name: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install in an empty folder, as the README says
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir "$RUNNER_TEMP/install"
+          docker run --rm --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP/install:/install" "$IMAGE:$VERSION" \
+            init --yes --app-url http://localhost:3000 --public-address none --no-clamav
+          grep -qx "BATMAIL_VERSION=$VERSION" "$RUNNER_TEMP/install/.env"
+          cp .github/memory-limits.yaml "$RUNNER_TEMP/install/compose.override.yaml"
+      - name: Start within 1 GB of memory
+        working-directory: ${{ runner.temp }}/install
+        run: docker compose up -d --wait --wait-timeout 300
+      - name: Check it answers, signs in and reads the mailbox
+        run: .github/scripts/check-install.sh http://localhost:3000 "$RUNNER_TEMP/install/.env"
+      - name: Logs
+        if: failure()
+        working-directory: ${{ runner.temp }}/install
+        run: docker compose logs --tail 100

@@ -1,0 +1,13 @@
+# Holds a Compose install to 1 GB of memory in all, so the README's
+# "a server with 1 GB is enough" stays true. CI adds it as an override.
+services:
+  postgres:
+    mem_limit: 160m
+  s3:
+    mem_limit: 192m
+  migrate:
+    mem_limit: 320m
+  web:
+    mem_limit: 352m
+  worker:
+    mem_limit: 320m

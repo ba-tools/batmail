@@ -15,6 +15,7 @@ import {
   type InitTools,
 } from "../../scripts/init";
 import { parseEnvFile } from "../../scripts/lib/env-file";
+import { APP_VERSION } from "../../src/platform/config/version";
 
 let counter = 0;
 const tools: InitTools = {
@@ -113,6 +114,16 @@ describe("init answers", () => {
     expect(plan.settings.get("BATMAIL_VERSION")).toBe("1.4.2");
   });
 
+  it("pins a checkout to its own release, leaving the image to compose.yaml", () => {
+    const plan = planInit(example(), {}, {}, tools);
+    expect(plan.settings.get("BATMAIL_VERSION")).toBe(APP_VERSION);
+    expect(plan.settings.has("BATMAIL_IMAGE")).toBe(false);
+    // A release already chosen is kept; --release changes it.
+    const pinned = new Map([...example(), ["BATMAIL_VERSION", "1.4.2"]]);
+    expect(planInit(pinned, {}, {}, tools).settings.has("BATMAIL_VERSION")).toBe(false);
+    expect(planInit(pinned, { version: "1.5.0" }, {}, tools).settings.get("BATMAIL_VERSION")).toBe("1.5.0");
+  });
+
   it("reads flags and INIT_* settings, refusing anything unknown", () => {
     const line = readCommandLine(
       ["--yes", "--public-address", "proxy", "--webhook-url", "https://hooks.example.com", "--no-clamav", "--web-port", "58172"],
@@ -143,11 +154,11 @@ describe("compose.yaml for an install without a checkout", () => {
     expect(compose).not.toMatch(/\n\s+build:/);
     expect(compose).not.toContain("batmail-app:local");
     expect(compose).not.toContain("npm run init");
+    expect(compose).not.toContain("compose.build.yaml");
     // The rest is the checkout's own file.
     expect(compose.slice(compose.indexOf("\nservices:"))).toEqual(
       readFileSync(resolve("compose.yaml"), "utf8")
         .slice(readFileSync(resolve("compose.yaml"), "utf8").indexOf("\nservices:"))
-        .replace(/\n {4}build: \.\n/, "\n")
         .replace("# init writes .env (run it with npm run init, or see the README); migrate", "# init wrote .env; migrate")
         .replaceAll(":?run npm run init}", ":?run init first}"),
     );

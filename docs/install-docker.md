@@ -2,26 +2,56 @@
 
 Batmail runs as one Docker Compose project: Postgres, S3-compatible storage (SeaweedFS), a
 one-off `migrate` step, the web app and the worker, plus ClamAV and a Cloudflare tunnel if you
-want them. You need Docker with Compose v2 on Linux, macOS or Windows (WSL). ClamAV, if you turn
-it on, needs about 3 GB of memory more.
+want them. You need Docker with Compose v2 on Linux, macOS or Windows (WSL), and 1 GB of memory.
+ClamAV, if you turn it on, needs about 3 GB more.
 
 Installing without Docker is also possible: see [install-without-docker.md](install-without-docker.md).
 
 ## Install
 
-Batmail is built from a checkout of its code. The first build takes a few minutes.
+In an empty folder:
+
+```bash
+mkdir batmail && cd batmail
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.0 init
+docker compose up -d --wait
+```
+
+The first command asks three questions, then writes `compose.yaml`, `.env` and the two small
+files they mount into the folder, and prints the address and the access key. The second starts
+Batmail. Nothing is built: the image is published for Intel and ARM machines (`amd64` and
+`arm64`). `--user` makes the files yours rather than the image's user's.
+
+`.env` pins the release you run in `BATMAIL_VERSION`; updating means changing it (see
+[updates.md](updates.md)). Batmail and its services run in 1 GB of memory.
+
+Each image carries a record of how GitHub built it from this repository. To check one:
+
+```bash
+gh attestation verify oci://ghcr.io/ba-tools/batmail:0.3.0 --owner ba-tools
+```
+
+### From a checkout
+
+A checkout of the code works the same way and runs the same published image:
 
 ```bash
 git clone https://github.com/ba-tools/batmail.git
 cd batmail
-docker build -t batmail-app:local .
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" batmail-app:local init --env-file /work/.env
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ba-tools/batmail:0.3.0 init --env-file /work/.env
 docker compose up -d --wait
 ```
 
 With Node 24 on the machine, `npm ci && npm run init` does the same as the `docker run` line.
-`--user` makes the files yours rather than the image's user's. Updating is described in
-[updates.md](updates.md).
+
+To build the image from the checkout instead of pulling it, add this line to `.env`, then start
+with `docker compose up -d --build --wait`:
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.build.yaml
+```
+
+Building needs more memory than running Batmail does, for a few minutes.
 
 ## What init asks
 
@@ -54,16 +84,17 @@ https://hooks.example.com`.
 For scripts, every answer can be a flag, and `--yes` asks nothing:
 
 ```bash
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" batmail-app:local init --env-file /work/.env --yes \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.0 init --yes \
   --app-url https://mail.example.com \
   --public-address tunnel --webhook-url https://hooks.example.com \
-  --tunnel-token-file /work/tunnel-token.txt \
+  --tunnel-token-file /install/tunnel-token.txt \
   --clamav
 ```
 
 `init --help` lists them all: `--app-url`, `--public-address tunnel|proxy|none`,
 `--webhook-url`, `--tunnel-token` or `--tunnel-token-file`, `--clamav` or `--no-clamav`, and
-`--web-port`, `--db-port` and `--s3-port` (first run only). `INIT_APP_URL`,
+`--web-port`, `--db-port` and `--s3-port` (first run only), and `--release` for the release to
+pin. `INIT_APP_URL`,
 `INIT_PUBLIC_ADDRESS`, `INIT_WEBHOOK_URL`, `INIT_TUNNEL_TOKEN` and `INIT_CLAMAV` do the same as
 settings.
 
@@ -91,7 +122,7 @@ user id 1000 in its container: on Linux, give that user write access to the fold
 Open the address and sign in with the access key. The setup guide walks you through adding
 your domain, connecting its providers and creating your first mailbox.
 
-Useful commands, from the checkout:
+Useful commands, from the install's folder:
 
 ```bash
 docker compose ps                     # what runs, and whether it is healthy

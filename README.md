@@ -43,8 +43,8 @@ This is an early version, and things can still change from one version to the ne
 
 ## What you need
 
-- A computer or server with [Docker](https://docs.docker.com/get-docker/) and Git. Batmail uses
-  about 700 MB of memory; building it needs more for a few minutes.
+- A computer or server with [Docker](https://docs.docker.com/get-docker/) and 1 GB of memory, on
+  an Intel or ARM processor.
 - A domain you own.
 - An account with one mail provider:
 
@@ -59,22 +59,25 @@ yet. [Domains and providers](docs/domains-and-providers.md) has the permissions 
 
 ## Install
 
+In an empty folder:
+
 ```bash
-git clone https://github.com/ba-tools/batmail.git
-cd batmail
-docker build -t batmail-app:local .
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" batmail-app:local init --env-file /work/.env
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.0 init
 docker compose up -d --wait
 ```
 
-The fourth command asks three questions, then prints the address and your **access key**. Open the
-address, sign in with the key, and the setup takes you from there.
+The first command asks three questions, writes `compose.yaml` and `.env` into the folder, and
+prints the address and your **access key**. The second starts Batmail from the ready-made image;
+nothing is built. Open the address, sign in with the key, and the setup takes you from there.
 
 Keep a copy of `VAULT_MASTER_KEY` and `BACKUP_ENCRYPTION_KEY` from the `.env` file somewhere safe,
 off this machine. They open your stored provider keys and your backups, and nobody can recover
 them for you.
 
-**To update:** `git pull`, then `docker compose up -d --build --wait`.
+**To update:** set `BATMAIL_VERSION` in `.env` to the new release, then `docker compose pull` and
+`docker compose up -d --wait`. Installed 0.2.0 or earlier from a checkout? See
+[moving to the published image](docs/updates.md#moving-from-a-build-to-the-published-image-020-and-earlier).
+To build the image yourself, see [Install with Docker](docs/install-docker.md#from-a-checkout).
 
 ## Guides
 

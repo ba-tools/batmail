@@ -121,9 +121,9 @@ Two things to know:
 Try a restore now and then, into a separate Compose project so the real one isn't touched:
 
 ```bash
-git clone . ../batmail-drill && cd ../batmail-drill        # the same version as this install
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" batmail-app:local init --env-file /work/.env --yes --web-port 3100 --db-port 5532 --s3-port 8433
-mkdir -p backups
+mkdir ../batmail-drill && cd ../batmail-drill
+# the same release as this install (BATMAIL_VERSION in its .env)
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.0 init --yes --web-port 3100 --db-port 5532 --s3-port 8433
 # copy VAULT_MASTER_KEY and BACKUP_ENCRYPTION_KEY from the real .env into this one
 cp ../batmail/backups/batmail-scheduled-20261210T030000Z.backup backups/
 docker compose -p batmail-drill up -d --wait && docker compose -p batmail-drill stop web worker

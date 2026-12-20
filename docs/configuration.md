@@ -30,8 +30,9 @@ are kept encrypted in the vault.
 | Setting | What it is |
 | --- | --- |
 | `COMPOSE_PROFILES` | Optional services to run: `clamav`, `tunnel`, or `clamav,tunnel`. `init` sets it from your answers. |
-| `BATMAIL_IMAGE` | Leave empty. For running a ready-made image; none is published yet, and Batmail is built from the checkout. |
-| `BATMAIL_VERSION` | Leave empty, for the same reason. To update, see [updates.md](updates.md). |
+| `BATMAIL_VERSION` | The release to run, such as `0.3.0`. `init` sets it. Change it to update; see [updates.md](updates.md). |
+| `BATMAIL_IMAGE` | Where the image comes from. Empty means `ghcr.io/ba-tools/batmail`. |
+| `COMPOSE_FILE` | Empty runs the published image. `compose.yaml:compose.build.yaml` builds it from a checkout instead. |
 | `BATMAIL_WEB_PORT` | The app's port on this machine. Default 3000. |
 | `BATMAIL_WEB_BIND` | Where the app's port listens. Default `127.0.0.1` (this machine only); `0.0.0.0` lets a proxy on another machine reach it. Without Docker, `npm start` listens here too. |
 | `BATMAIL_DB_PORT` | Postgres's port on this machine (127.0.0.1 only). Default 5432. |

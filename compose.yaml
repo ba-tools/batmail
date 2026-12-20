@@ -1,7 +1,14 @@
-# Batmail: one Docker Compose project for the whole install.
+# Batmail: one Docker Compose project for the whole install. It runs the
+# published image at the release BATMAIL_VERSION in .env names.
 #
 #   npm run init                     (writes .env with every secret generated)
 #   docker compose up -d --wait
+#
+# To update, set BATMAIL_VERSION in .env to the new release, then
+#   docker compose pull && docker compose up -d --wait
+#
+# To build the image from this checkout instead, add compose.build.yaml:
+# COMPOSE_FILE=compose.yaml:compose.build.yaml in .env (see docs/updates.md).
 #
 # Optional services, turned on by COMPOSE_PROFILES in .env (init sets it):
 #   clamav    attachment scanning
@@ -17,7 +24,7 @@ x-restart: &restart
   restart: unless-stopped
 
 x-app: &app
-  image: batmail-app:local
+  image: ${BATMAIL_IMAGE:-ghcr.io/ba-tools/batmail}:${BATMAIL_VERSION:?set BATMAIL_VERSION in .env to the release to run}
   env_file: [.env]
 
 # Backups: scheduled ones, and the one migrate writes before changing the
@@ -123,7 +130,6 @@ services:
   #   docker compose run --rm migrate backup --out /backups/<name>.backup
   migrate:
     <<: [*app, *backups]
-    build: .
     command: ["migrate"]
     depends_on:
       postgres:

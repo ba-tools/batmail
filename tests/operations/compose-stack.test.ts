@@ -147,9 +147,19 @@ describe("Compose project", () => {
     expect(published).toContain("127.0.0.1:${BATMAIL_S3_PORT:-8333}");
   });
 
+  it("runs the published app image at the release .env pins, and builds only with the override", () => {
+    expect(compose).toContain(
+      "  image: ${BATMAIL_IMAGE:-ghcr.io/ba-tools/batmail}:${BATMAIL_VERSION:?set BATMAIL_VERSION in .env to the release to run}\n",
+    );
+    expect(compose).not.toMatch(/\n\s+build:/);
+    const override = readFileSync(resolve("compose.build.yaml"), "utf8");
+    expect(override).toMatch(/\n  migrate:\n    <<: \*local\n    build: \.\n/);
+    for (const service of ["web", "worker"]) expect(override).toContain(`\n  ${service}:\n    <<: *local\n`);
+  });
+
   it("pins every image and holds no secret", () => {
     const images = [...compose.matchAll(/^\s+image: (\S+)$/gm)].map((match) => match[1]);
-    expect(images.length).toBeGreaterThanOrEqual(6);
+    expect(images.length).toBeGreaterThanOrEqual(5);
     for (const image of images) expect(image).toMatch(/:[\w.-]+$/);
     for (const image of images) expect(image).not.toMatch(/:(latest|stable)$/);
     expect(compose).not.toMatch(/(PASSWORD|SECRET|KEY)[A-Z_]*: (?!\$\{)[^\s]+/);

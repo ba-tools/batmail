@@ -319,10 +319,11 @@ export function planInit(
     set("CLAMAV_HOST", answers.clamav ? current("CLAMAV_HOST") || "127.0.0.1" : "");
   }
 
-  if (options.imageInstall) {
-    if (answers.image !== undefined || !current("BATMAIL_IMAGE")) set("BATMAIL_IMAGE", answers.image ?? DEFAULT_IMAGE);
-    if (answers.version !== undefined || !current("BATMAIL_VERSION")) set("BATMAIL_VERSION", answers.version ?? APP_VERSION);
-  }
+  // The image and release compose.yaml runs. A checkout leaves the image to
+  // compose.yaml's default unless --image names one.
+  if (answers.image !== undefined) set("BATMAIL_IMAGE", answers.image);
+  else if (options.imageInstall && !current("BATMAIL_IMAGE")) set("BATMAIL_IMAGE", DEFAULT_IMAGE);
+  if (answers.version !== undefined || !current("BATMAIL_VERSION")) set("BATMAIL_VERSION", answers.version ?? APP_VERSION);
 
   return { settings, tunnelToken, replaced };
 }
@@ -330,8 +331,9 @@ export function planInit(
 // --- Compose file for an install without a checkout -------------------------------
 
 /**
- * The checkout's compose.yaml, made to run a published image instead of
- * building one. The files it mounts are copied beside it (SUPPORT_FILES).
+ * The checkout's compose.yaml, for an install without the checkout: its own
+ * header, and no mention of npm. The files it mounts are copied beside it
+ * (SUPPORT_FILES).
  */
 export function imageCompose(source: string) {
   const header = [
@@ -351,13 +353,11 @@ export function imageCompose(source: string) {
     "# BATMAIL_WEB_BIND=0.0.0.0.",
   ].join("\n");
   const body = source.slice(source.indexOf("\nname: "));
-  const image = "image: ${BATMAIL_IMAGE:-" + DEFAULT_IMAGE + "}:${BATMAIL_VERSION:?set BATMAIL_VERSION in .env}";
   const result = `${header}\n${body}`
-    .replace("image: batmail-app:local", image)
-    .replace(/\n {4}build: \.\n/, "\n")
     .replace("# init writes .env (run it with npm run init, or see the README); migrate", "# init wrote .env; migrate")
     .replaceAll(":?run npm run init}", ":?run init first}");
-  if (result.includes("batmail-app:local") || /\n\s+build:/.test(result)) {
+  const image = "image: ${BATMAIL_IMAGE:-" + DEFAULT_IMAGE + "}:${BATMAIL_VERSION:?";
+  if (!result.includes(image) || result.includes("batmail-app:local") || /\n\s+build:/.test(result)) {
     throw new InitError("compose.yaml in this image is not one init can adapt.");
   }
   return result;
@@ -389,7 +389,8 @@ Answers (asked when run in a terminal, unless --yes):
   --web-port, --db-port, --s3-port <port>
                              published ports (first run only)
   --image <name>, --release <version>
-                             with --install-dir: the image and release to run
+                             the image and release compose.yaml runs (default
+                             ghcr.io/ba-tools/batmail at this version)
   --yes                      ask nothing; what isn't given keeps its default
 
 Changing a secret (never done otherwise):
@@ -734,7 +735,8 @@ async function main() {
   if (installDir) {
     console.log("Next: docker compose up -d --wait");
   } else {
-    console.log("Next: docker compose up -d --build --wait");
+    console.log("Next: docker compose up -d --wait");
+    console.log("  to build the image from this checkout instead, see docs/updates.md");
     console.log("  or, without Docker: npm run setup, npm run build, npm run migrate, then npm start and npm run worker");
   }
 }
