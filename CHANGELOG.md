@@ -6,6 +6,61 @@ security problem (**Security fix**).
 
 Before 1.0.0, any version may change how something works.
 
+## 0.3.0
+
+Batmail is quicker to try and to install: a demo you can click around without installing
+anything, a ready-made image so nothing has to be built, and plain words on what it costs, what
+to expect without a public address, and where backups go.
+
+- **Migrations:** none.
+- **Action needed:** yes, once, to move to the ready-made image: in your checkout run `git pull`,
+  set `BATMAIL_VERSION=0.3.0` in `.env`, then `docker compose pull` and
+  `docker compose up -d --wait`. From then on, updating means changing `BATMAIL_VERSION` and
+  running the last two commands. [Updates](docs/updates.md) has the steps, and how to keep
+  building from the code instead.
+- **Security fix:** no.
+
+What changed:
+
+- **A demo.** Try Batmail in your browser at https://batmail.vercel.app, without installing it or
+  signing up. It is the real interface with made-up mail: three domains, their addresses,
+  conversations, labels, routing and settings. You can open, search, label, archive, write and
+  "send"; everything stays in your browser, nothing reaches a server or sends mail, and reloading
+  the page starts it fresh. The README links to it at the top, and its pictures now show the same
+  made-up mail.
+- **A ready-made image.** Every release is published as `ghcr.io/ba-tools/batmail`, for Intel and
+  ARM machines, tagged with its exact version (`0.3.0`) and with `0.3`, `0` and `latest`. Each image
+  carries a record of how it was built and what it contains, which `gh attestation verify` can
+  check. An install pins the exact version, so installing and updating no longer build anything,
+  and a server with 1 GB of memory is enough.
+- **A shorter install.** In an empty folder, one command asks three questions and writes
+  `compose.yaml` and `.env`; a second starts Batmail. No copy of the code is needed.
+- **What it costs, in the README.** Batmail is free and adds no limits of its own; your mail
+  provider may charge. Resend's free plan allows 3 domains, 3,000 emails a month and 100 a day,
+  and each email you receive counts toward the 3,000. Its first paid plan is $20 a month for 10
+  domains and 50,000 emails, and 100 more domains cost $20 a month. Checked on 21 December 2026;
+  the README also gives Cloudflare's and Amazon SES's prices, with a link to each provider's price
+  list.
+- **Known limits in the README.** Through Resend or Amazon SES, new mail and delivery updates can
+  take up to a minute to appear, because Batmail checks for them every minute. Cloudflare
+  announces mail at once, and needs a public address for that; the README links to how.
+- **Backups say where they are.** The README says backups stay on the machine that runs Batmail
+  until you choose a bucket on another service (Cloudflare R2, Amazon S3 or any S3-compatible
+  one), and recommends one. **Settings → Backups** and the last setup step show where backups go
+  now, with a warning while they are on this machine, and the setup step can add a bucket. A
+  bucket in the install's own storage counts as this machine.
+- A new full logo: the word batmail, its b taken from the mark.
+
+Known limits:
+
+- Without a public address, new mail and status changes can take about a minute to appear.
+- Without a public address, Batmail can't tell a lasting bounce from a full mailbox, so a bounce
+  alone doesn't suppress the address, and the reason for it isn't shown.
+- Receiving through a public address (webhooks) hasn't carried real mail yet.
+- Cloudflare and Amazon SES are still in beta.
+- The demo can't connect a provider, set up a real domain, or send or receive mail. Those screens
+  show example values.
+
 ## 0.2.0
 
 Everyday mail works end to end through Resend without a public address, and Batmail tells you
