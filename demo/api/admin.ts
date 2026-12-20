@@ -256,7 +256,7 @@ const rules: Array<RoutingRule & { domainId: string }> = [
     domainId: domains[0]!.id,
     position: 1,
     enabled: true,
-    matchRecipient: "press@example.com",
+    matchRecipient: "press",
     matchFrom: null,
     matchSubject: null,
     action: "FORWARD",
@@ -297,7 +297,7 @@ function tryRoute(call: Call): RouteResult {
   for (const rule of rules
     .filter((each) => each.domainId === domainId && each.enabled)
     .sort((a, b) => a.position - b.position)) {
-    if (rule.matchRecipient && rule.matchRecipient.toLowerCase() !== recipient) continue;
+    if (rule.matchRecipient && rule.matchRecipient.toLowerCase() !== recipient.split("@")[0]) continue;
     if (rule.matchFrom && !from.includes(rule.matchFrom.toLowerCase())) continue;
     if (rule.matchSubject && !subject.includes(rule.matchSubject.toLowerCase())) continue;
     if (rule.action === "REJECT") return { recipient, outcome: "reject", ruleId: rule.id };

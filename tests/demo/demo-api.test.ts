@@ -112,6 +112,10 @@ describe("the demo's API", () => {
       data: { via?: string };
     };
     expect(alias.data.via).toBe("alias");
+    const press = call("POST", "/api/routing/try", { domainId, recipient: "press@example.com" }).body as {
+      data: { outcome: string };
+    };
+    expect(press.data.outcome).toBe("forward");
   });
 
   it("starts again from the same mail after a reset", () => {
