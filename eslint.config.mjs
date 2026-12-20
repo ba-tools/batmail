@@ -30,7 +30,16 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/generated/**", "coverage/**"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "src/generated/**",
+    "coverage/**",
+    "demo/.next/**",
+    "demo/out/**",
+  ]),
 ]);
 
 export default eslintConfig;

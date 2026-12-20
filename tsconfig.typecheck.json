@@ -9,8 +9,10 @@
     "src/**/*.tsx",
     "scripts/**/*.ts",
     "tests/**/*.ts",
+    "demo/**/*.ts",
+    "demo/**/*.tsx",
     "*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", ".next"]
+  "exclude": ["node_modules", ".next", "demo/.next", "demo/out"]
 }

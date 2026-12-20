@@ -30,6 +30,12 @@ jobs:
       - run: npm test
       - run: npx prisma validate
       - run: npm run build
+      - name: Build the demo
+        run: |
+          npm run demo:build
+          for page in index compose admin/addresses admin/domains admin/routing admin/deliverability admin/settings; do
+            test -s "demo/out/$page.html" || { echo "::error::The demo has no $page page"; exit 1; }
+          done
       - run: npm run security:audit
 
   database:
