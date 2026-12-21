@@ -13,14 +13,14 @@ In an empty folder:
 
 ```bash
 mkdir batmail && cd batmail
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.0 init
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.1 init
 docker compose up -d --wait
 ```
 
 The first command asks three questions, then writes `compose.yaml`, `.env` and the two small
 files they mount into the folder, and prints the address and the access key. The second starts
 Batmail. Nothing is built: the image is published for Intel and ARM machines (`amd64` and
-`arm64`). `--user` makes the files yours rather than the image's user's.
+`arm64`). `--user` makes the files yours; without it they belong to the folder's owner.
 
 `.env` pins the release you run in `BATMAIL_VERSION`; updating means changing it (see
 [updates.md](updates.md)). Batmail and its services run in 1 GB of memory.
@@ -28,7 +28,7 @@ Batmail. Nothing is built: the image is published for Intel and ARM machines (`a
 Each image carries a record of how GitHub built it from this repository. To check one:
 
 ```bash
-gh attestation verify oci://ghcr.io/ba-tools/batmail:0.3.0 --owner ba-tools
+gh attestation verify oci://ghcr.io/ba-tools/batmail:0.3.1 --owner ba-tools
 ```
 
 ### From a checkout
@@ -38,7 +38,7 @@ A checkout of the code works the same way and runs the same published image:
 ```bash
 git clone https://github.com/ba-tools/batmail.git
 cd batmail
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ba-tools/batmail:0.3.0 init --env-file /work/.env
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ba-tools/batmail:0.3.1 init --env-file /work/.env
 docker compose up -d --wait
 ```
 
@@ -84,7 +84,7 @@ https://hooks.example.com`.
 For scripts, every answer can be a flag, and `--yes` asks nothing:
 
 ```bash
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.0 init --yes \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.1 init --yes \
   --app-url https://mail.example.com \
   --public-address tunnel --webhook-url https://hooks.example.com \
   --tunnel-token-file /install/tunnel-token.txt \
@@ -114,8 +114,8 @@ stay local. Ports are `BATMAIL_WEB_PORT` (3000), `BATMAIL_DB_PORT` (5432) and `B
 (8333); set them before the first `init`, which writes the connection settings from them.
 
 Backups go to `./backups` beside `compose.yaml` (`BATMAIL_BACKUP_DIR` changes it). The app runs as
-user id 1000 in its container: on Linux, give that user write access to the folder
-(`sudo chown 1000 backups`) if your own id is different.
+user id 1000 in its container, and each container gives that user the folder when it starts, so
+the backup files belong to id 1000. On Linux, if your own id is different, read them with `sudo`.
 
 ## First steps
 

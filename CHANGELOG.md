@@ -6,6 +6,28 @@ security problem (**Security fix**).
 
 Before 1.0.0, any version may change how something works.
 
+## 0.3.1
+
+A fix for backups on Linux.
+
+- **Migrations:** none.
+- **Action needed:** no. Update as usual: set `BATMAIL_VERSION=0.3.1` in `.env`, then
+  `docker compose pull` and `docker compose up -d --wait`.
+- **Security fix:** no.
+
+What changed:
+
+- **Backups work on Linux whatever your user id.** Batmail runs as user id 1000 inside its
+  container. When the install folder belonged to another user (root, on many new servers), it
+  couldn't write to `backups/`, so the daily backup and the backup taken before a database change
+  failed until you ran `sudo chown 1000 backups`. Now each container starts by giving that user the
+  backups folder, and any backup copied into it for a restore, then runs as that user as before.
+  If you already ran the command, nothing changes. Backup files belong to user id 1000; read them
+  with `sudo` if your own id is different.
+- Run without `--user`, `init` now writes its files as the owner of the folder it writes into.
+
+Known limits: the same as in 0.3.0.
+
 ## 0.3.0
 
 Batmail is quicker to try and to install: a demo you can click around without installing

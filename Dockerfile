@@ -28,7 +28,9 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000
 COPY --from=build --chown=node:node /app /app
-USER node
+# No USER: the entrypoint starts as root only to give the node user (id 1000)
+# the backups folder, then runs every command as node. Started with --user,
+# it runs as that user.
 EXPOSE 3000
 # The "--" keeps Node from reading a command's --env-file as its own option.
 ENTRYPOINT ["node", "docker/app/entrypoint.mjs", "--"]

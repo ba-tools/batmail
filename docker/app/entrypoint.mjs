@@ -7,9 +7,14 @@
 // loopback address can only mean the Compose service. Exactly those are
 // pointed at the service on the project network. Anything else (R2 or S3
 // storage, an outside database) is used as written.
+//
+// The image starts as root: it gives its own user the backups folder, then
+// runs the command as that user (app-user.mjs). Started with --user, it runs
+// as that user and changes nothing.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { constants } from "node:os";
+import { APP_USER, becomeUser, handOverBackupFolder, initTarget, initUser } from "./app-user.mjs";
 import { containerEnvironment } from "./container-environment.mjs";
 
 const commands = {
@@ -47,6 +52,25 @@ const extra = given.slice(1);
 // init with nothing said about where: the mounted install folder.
 if (role === "init" && !extra.includes("--env-file") && !extra.includes("--install-dir") && existsSync("/install")) {
   extra.unshift("--install-dir", "/install");
+}
+
+if (process.getuid?.() === 0) {
+  if (role === "init") {
+    // Files belong to the folder's owner, as with --user.
+    const owner = initUser(initTarget(extra));
+    if (owner) becomeUser(owner, environment);
+  } else {
+    const folder = environment.BACKUP_DIR;
+    const { changed, failed } = handOverBackupFolder(folder);
+    if (changed.length > 0) console.log(`backups_folder=handed_to_app_user files=${changed.length}`);
+    if (failed.length > 0) {
+      console.error(
+        `backups_folder=not_writable code=${failed[0].code}: backups can't be written to ${folder}. ` +
+          `Give user id ${APP_USER.uid} write access to the backups folder (sudo chown ${APP_USER.uid} backups).`,
+      );
+    }
+    becomeUser(APP_USER, environment);
+  }
 }
 
 // Node takes --env-file as its own option anywhere before a "--"; the

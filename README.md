@@ -90,7 +90,7 @@ provider's prices apply:
 In an empty folder:
 
 ```bash
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.0 init
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.1 init
 docker compose up -d --wait
 ```
 
