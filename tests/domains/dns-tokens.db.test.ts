@@ -151,11 +151,12 @@ describe("saved Cloudflare DNS tokens", () => {
     expect(saved).toMatchObject({ status: 200, body: { data: { name: "Cloudflare DNS", keyHint: `…${FIRST.slice(-4)}` } } });
 
     const preview = await call(previewDns, "GET", id);
-    expect((preview.body.data as { records: Array<{ action: string }> }).records.map((record) => record.action)).toEqual(["CREATE", "CREATE"]);
+    expect((preview.body.data as { records: Array<{ action: string }> }).records.map((record) => record.action)).toEqual(["CREATE", "CREATE", "CREATE"]);
     expect(first.writes).toEqual([]);
 
     expect((await call(applyDns, "POST", id, { confirmed: true })).status).toBe(200);
     expect(first.writes.map((write) => `${write.method} ${write.name}`).sort()).toEqual([
+      "POST _dmarc.first.example",
       "POST resend._domainkey.first.example",
       "POST send.first.example",
     ]);
@@ -186,7 +187,7 @@ describe("saved Cloudflare DNS tokens", () => {
     );
     expect(automation).toEqual({ "first.example": true, "second.example": false });
     const plan = await describeDomainLifecycle(testContext(), domains["first.example"]!);
-    expect(plan.cleanup.filter((option) => option.kind === "dns_record")).toHaveLength(2);
+    expect(plan.cleanup.filter((option) => option.kind === "dns_record")).toHaveLength(3);
   });
 
   it("renames, replaces and removes a token, deleting the secret each time", async () => {
@@ -210,7 +211,7 @@ describe("saved Cloudflare DNS tokens", () => {
     expect((await call(removeToken, "DELETE", token.id)).body).toMatchObject({ code: "DNS_TOKEN_NOT_FOUND" });
     expect(await prisma.vaultItem.count({ where: { purpose: "DNS_HOST_CREDENTIAL" } })).toBe(0);
     // The records stay.
-    expect(first.zone).toHaveLength(3);
+    expect(first.zone).toHaveLength(4);
   });
 
   it("puts no token in any response, log, audit row or column", async () => {

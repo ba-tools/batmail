@@ -286,12 +286,15 @@ describe("safe cleanup outside batmail", () => {
       ["CREATED", "MX", null],
       ["MODIFIED", "TXT", "v=spf1 include:_spf.google.com ~all"],
       ["CREATED", "TXT", null],
+      ["CREATED", "TXT", null],
     ]);
     // Fixing again changes nothing and adds no new history.
     const writes = live.zone.writes.length;
     await configureCloudflareDnsControl(testContext(), live.domainId);
     expect(live.zone.writes).toHaveLength(writes);
-    expect(await changes(live.domainId)).toHaveLength(3);
+    expect(await changes(live.domainId)).toHaveLength(4);
+    // DMARC came too, with the policy for a domain that sends.
+    expect(live.zone.zone.find((record) => record.name === `_dmarc.${live.name}`)?.content).toBe("v=DMARC1; p=quarantine");
   });
 
   it("refuses to fix DNS beside two SPF records, writing and remembering nothing", async () => {
@@ -316,11 +319,12 @@ describe("safe cleanup outside batmail", () => {
     const dnsOptions = shown.cleanup.filter((option) => option.kind === "dns_record");
     // Both changes were made in one transaction, so their order (newest
     // first, then by id) isn't fixed between runs.
-    expect(dnsOptions).toHaveLength(2);
+    expect(dnsOptions).toHaveLength(3);
     expect(dnsOptions.map((option) => option.dns)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ action: "revert", type: "TXT", removes: ["include:amazonses.com"] }),
         expect.objectContaining({ action: "delete", type: "MX", name: `send.${live.name}` }),
+        expect.objectContaining({ action: "delete", type: "TXT", name: `_dmarc.${live.name}` }),
       ]),
     );
     // DKIM was already there: adopted, left to the owner.
@@ -342,7 +346,7 @@ describe("safe cleanup outside batmail", () => {
     live.zone.state.failWrites = false;
     await expect(finishDomainCleanup(testContext(), live.domainId)).resolves.toEqual({ pending: false, errorCode: null });
 
-    // The MX it created is gone; the SPF record and the owner's own stay.
+    // The MX and DMARC it created are gone; the SPF record and the owner's own stay.
     expect(live.zone.zone.map(line).sort()).toEqual(
       [
         `TXT send.${live.name} v=spf1 include:_spf.google.com include:amazonses.com include:mailgun.org ~all`,
@@ -362,7 +366,7 @@ describe("safe cleanup outside batmail", () => {
     const audit = await prisma.auditEvent.findFirstOrThrow({
       where: { action: "domain.dns.cloudflare.undo", targetId: live.domainId },
     });
-    expect(audit.safeMetadata).toMatchObject({ dnsDeleteCount: 1, dnsEditCount: 0, pendingCount: 1 });
+    expect(audit.safeMetadata).toMatchObject({ dnsDeleteCount: 2, dnsEditCount: 0, pendingCount: 1 });
   });
 
   it("refuses a plan whose DNS changed after it was shown", async () => {
@@ -399,7 +403,7 @@ describe("safe cleanup outside batmail", () => {
       },
     });
     const shown = await plan(live.domainId);
-    expect(shown.cleanup.flatMap((option) => (option.dns ? [option.dns.type] : []))).toEqual(["TXT", "TXT"]);
+    expect(shown.cleanup.flatMap((option) => (option.dns ? [option.dns.type] : []))).toEqual(["TXT", "TXT", "TXT"]);
   });
 
   it("deletes an old archive while a newer domain of the name is active, touching nothing outside", async () => {
@@ -526,9 +530,9 @@ describe("safe cleanup outside batmail", () => {
     if (restoring.lifecycle === "RESTORING") await verifyDomainOrRestore(testContext(), live.domainId);
     expect((await prisma.domain.findUniqueOrThrow({ where: { id: live.domainId } })).lifecycle).toBe("ACTIVE");
     await configureCloudflareDnsControl(testContext(), live.domainId);
-    expect(live.zone.zone.map((record) => record.type).sort()).toEqual(["MX", "TXT", "TXT"]);
+    expect(live.zone.zone.map((record) => record.type).sort()).toEqual(["MX", "TXT", "TXT", "TXT"]);
     const rows = await changes(live.domainId);
-    expect(rows.filter((row) => row.undoneAt)).toHaveLength(3);
-    expect(rows.filter((row) => !row.undoneAt && row.action === "CREATED")).toHaveLength(3);
+    expect(rows.filter((row) => row.undoneAt)).toHaveLength(4);
+    expect(rows.filter((row) => !row.undoneAt && row.action === "CREATED")).toHaveLength(4);
   });
 });
