@@ -34,6 +34,17 @@ const mocks = vi.hoisted(() => ({
   resolveSetupWebhookSecret: vi.fn(),
   readConnectionSecretForOperator: vi.fn(),
   cloudflareDnsTokens: [] as string[],
+  checkDomainAuthentication: vi.fn(),
+  enqueueJob: vi.fn(),
+}));
+
+vi.mock("@/modules/domains/infrastructure/domain-authentication", () => ({
+  checkDomainAuthentication: mocks.checkDomainAuthentication,
+  DomainAuthenticationError: class DomainAuthenticationError extends Error {},
+}));
+
+vi.mock("@/platform/jobs/infrastructure/job-queue", () => ({
+  enqueueJob: mocks.enqueueJob,
 }));
 
 vi.mock("@/platform/db/prisma", () => ({
@@ -800,18 +811,29 @@ describe("domain control commands", () => {
     mocks.providerVerifyDomain.mockResolvedValueOnce(providerSnapshot);
     mocks.cloudflarePreview.mockResolvedValue(plan);
     mocks.cloudflareReconcile.mockResolvedValue(plan);
+    mocks.checkDomainAuthentication.mockResolvedValue({});
+    mocks.enqueueJob.mockResolvedValue({});
 
     const result = await configureCloudflareDnsControl(ctx, domainId);
 
     expect(result.verificationRequested).toBe(true);
-    expect(mocks.cloudflarePreview).toHaveBeenCalledWith(
-      "example.com",
-      providerSnapshot.records,
-    );
-    expect(mocks.cloudflareReconcile).toHaveBeenCalledWith(
-      "example.com",
-      providerSnapshot.records,
-      expect.any(Function),
+    // DMARC comes with the provider's records: p=quarantine, as the domain sends.
+    const asked = [
+      ...providerSnapshot.records,
+      expect.objectContaining({ type: "TXT", name: "_dmarc.example.com", value: "v=DMARC1; p=quarantine" }),
+    ];
+    expect(mocks.cloudflarePreview).toHaveBeenCalledWith("example.com", asked);
+    expect(mocks.cloudflareReconcile).toHaveBeenCalledWith("example.com", asked, expect.any(Function));
+    // Deliverability is checked at once, asking the zone, and again a minute later.
+    expect(mocks.checkDomainAuthentication).toHaveBeenCalledWith(ctx, domainId, expect.objectContaining({ txt: expect.any(Function) }));
+    expect(mocks.enqueueJob).toHaveBeenCalledWith(
+      expect.anything(),
+      ctx,
+      expect.objectContaining({
+        type: "domains.check_authentication",
+        payload: { domainId, zone: "example.com" },
+        runAt: expect.any(Date),
+      }),
     );
     expect(mocks.providerConfigureDomainCapabilities).toHaveBeenCalledWith(
       "provider-domain-a",
@@ -868,5 +890,49 @@ describe("domain control commands", () => {
       cloudflareConnectionId,
     );
     expect(mocks.cloudflareDnsTokens).toEqual(["connection-token-that-must-remain-private"]);
+  });
+
+  it("asks for DMARC p=reject for a domain that only receives", async () => {
+    mocks.domainFindFirst.mockResolvedValueOnce({ ...operationRecord, sendingConnectionId: null });
+    mocks.cloudflarePreview.mockResolvedValue({ provider: "cloudflare", zoneName: "example.com", records: [] });
+
+    await previewCloudflareDnsControl(ctx, domainId);
+
+    expect(mocks.cloudflarePreview).toHaveBeenCalledWith("example.com", [
+      expect.objectContaining({ type: "TXT", name: "_dmarc.example.com", value: "v=DMARC1; p=reject" }),
+    ]);
+  });
+
+  it("writes a provider's own DMARC record instead of adding one", async () => {
+    const own = {
+      record: "DMARC",
+      name: "_dmarc.example.com",
+      type: "TXT",
+      value: "v=DMARC1; p=none",
+      ttl: null,
+      priority: null,
+      status: "PENDING",
+    };
+    mocks.domainFindFirst.mockResolvedValueOnce(operationRecord);
+    mocks.providerGetDomain.mockResolvedValueOnce(snapshot({ records: [own] }));
+    mocks.cloudflarePreview.mockResolvedValue({ provider: "cloudflare", zoneName: "example.com", records: [] });
+
+    await previewCloudflareDnsControl(ctx, domainId);
+
+    expect(mocks.cloudflarePreview).toHaveBeenCalledWith("example.com", [own]);
+  });
+
+  it("adds no DMARC record to a domain with no provider yet", async () => {
+    mocks.domainFindFirst.mockResolvedValueOnce({
+      ...operationRecord,
+      receivingConnectionId: null,
+      sendingConnectionId: null,
+      providerSetups: [],
+    });
+    mocks.cloudflarePreview.mockResolvedValue({ provider: "cloudflare", zoneName: "example.com", records: [] });
+
+    await previewCloudflareDnsControl(ctx, domainId);
+
+    expect(mocks.cloudflarePreview).toHaveBeenCalledWith("example.com", []);
   });
 });

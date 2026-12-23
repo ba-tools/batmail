@@ -35,7 +35,24 @@ Where the domain's nameservers are Cloudflare's, the guided setup can add the re
 **Update DNS on Cloudflare** asks for a Cloudflare API token with Zone Read and DNS Edit (the
 link opens Cloudflare's page filled in), shows every change, and makes them once you confirm.
 The token is encrypted in the vault and used for every domain it covers; rename, replace or
-remove it in Admin → Providers.
+remove it in Admin → Providers. Later, **Fix DNS** in Admin → Domains does the same.
+
+Both take care of DMARC too, the record that tells other mail servers what to do with mail that
+claims to be from your domain but fails SPF and DKIM:
+
+- With no DMARC record, they add `v=DMARC1; p=quarantine`, so such mail goes to spam, or
+  `v=DMARC1; p=reject` for a domain that only receives, so it is refused.
+- A record set to watch only (`p=none`) is raised the same way, showing it before and after;
+  its other settings, such as a reports address, stay as they are.
+- A stricter record is left alone, and so is one Batmail can't safely change (two DMARC records,
+  one with no valid policy, or one handed to another service by a CNAME). Deliverability says
+  what to fix.
+- A provider that asks for its own DMARC record (Cloudflare's sending) gets that record instead.
+
+If another service also sends mail as the domain, make sure it passes SPF or DKIM before you
+confirm, or its mail is treated the same way. Right after the records are written, Batmail runs
+the Deliverability check against Cloudflare's nameservers, and again a minute later, so
+Admin → Deliverability shows the result without waiting for its daily check.
 
 Finally add the domain's addresses in Admin → Addresses (`/admin/addresses`). Each address
 receives and sends; mail to an address that isn't listed there is dropped.

@@ -363,14 +363,24 @@ function draftListItem(draft: Draft): DraftListItem {
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]!);
 
+/** Tags removed until none is left, so a nested one can't put a tag back together. */
+function withoutTags(html: string) {
+  let text = html;
+  let before: string;
+  do {
+    before = text;
+    text = text.replace(/<[^>]*>/g, "");
+  } while (text !== before);
+  return text;
+}
+
+/** The draft's plain text. `&amp;` is decoded last, so `&amp;lt;` stays `&lt;`. */
 const textFromHtml = (html: string) =>
-  html
-    .replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+  withoutTags(html.replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, "\n"))
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 

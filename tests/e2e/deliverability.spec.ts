@@ -139,7 +139,7 @@ test("each domain's SPF, DKIM and DMARC, with what to fix in plain words", async
   await expect(page.getByText("Checked shop.example")).toBeVisible();
   expect(mock.bodies.at(-1)).toEqual({ method: "POST", path: `/api/deliverability/domains/${shopId}/check` });
   await expect(shop.getByText("Not used: this domain doesn't send mail.")).toHaveCount(2);
-  await expect(shop.getByText("There is no DMARC record. Add this TXT record at your DNS host:")).toBeVisible();
+  await expect(shop.getByText("There is no DMARC record. Add this TXT record at your DNS host, or, if it's Cloudflare, use Fix DNS on the Domains page:")).toBeVisible();
   await expect(shop.getByText("v=DMARC1; p=reject")).toBeVisible();
 });
 

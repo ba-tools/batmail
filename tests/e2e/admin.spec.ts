@@ -100,6 +100,14 @@ async function mockAdmin(page: Page) {
           records: [
             { action: "CREATE", type: "MX", name: "shop.example", content: "inbound-smtp.example.com", priority: 10 },
             { action: conflict ? "CONFLICT" : "UNCHANGED", type: "TXT", name: "resend._domainkey.shop.example", content: "p=public-key", priority: null },
+            {
+              action: "UPDATE",
+              type: "TXT",
+              name: "_dmarc.shop.example",
+              content: "v=DMARC1; p=quarantine; rua=mailto:reports@shop.example",
+              priority: null,
+              before: "v=DMARC1; p=none; rua=mailto:reports@shop.example",
+            },
           ],
         },
       });
@@ -209,18 +217,24 @@ test("domains: status, DNS records with their state, and Fix DNS shows the plan 
   await expect(plan.getByText("inbound-smtp.example.com")).toBeVisible();
   await expect(plan.getByText("10", { exact: true })).toBeVisible();
   await expect(plan.getByText("p=public-key")).toBeVisible();
+  // DMARC raised from watching, before and after shown, with what it means for other senders.
+  await expect(plan.getByText("Now", { exact: true })).toBeVisible();
+  await expect(plan.getByText("v=DMARC1; p=none; rua=mailto:reports@shop.example")).toBeVisible();
+  await expect(plan.getByText("Becomes", { exact: true })).toBeVisible();
+  await expect(plan.getByText("v=DMARC1; p=quarantine; rua=mailto:reports@shop.example")).toBeVisible();
+  await expect(plan.getByText(/If another service also sends mail as this domain/)).toBeVisible();
   await expectAccessible(page);
   // Nothing changes until the reader approves the exact plan.
   expect(admin.requests.filter((request) => request.method() === "POST" && request.url().includes("/dns/"))).toHaveLength(0);
   const apply = page.waitForRequest((request) => request.method() === "POST" && request.url().includes("/dns/cloudflare"));
-  await plan.getByRole("button", { name: "Make 1 change" }).click();
+  await plan.getByRole("button", { name: "Make 2 changes" }).click();
   expect((await apply).postDataJSON()).toEqual({ confirmed: true });
 
   admin.setConflict(true);
   await shop.getByRole("button", { name: "Fix DNS" }).click();
   const conflicted = page.getByRole("dialog", { name: "DNS changes for shop.example" });
   await expect(conflicted.getByRole("alert")).toContainText("nothing was changed");
-  await expect(conflicted.getByRole("button", { name: "Make 1 change" })).toBeDisabled();
+  await expect(conflicted.getByRole("button", { name: "Make 2 changes" })).toBeDisabled();
   await expectAccessible(page);
 });
 

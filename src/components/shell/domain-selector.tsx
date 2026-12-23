@@ -27,7 +27,7 @@ export function selectedDomainId(scope: MailboxScope, addresses: AddressOption[]
 }
 
 /**
- * "All domains" or one domain: choosing one shows its mail and lists its
+ * "All mailboxes" or one domain: choosing one shows its mail and lists its
  * addresses below. The folder on screen stays.
  */
 export function DomainSelector({

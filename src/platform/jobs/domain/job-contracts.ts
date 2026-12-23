@@ -77,8 +77,11 @@ export const jobPayloadSchemas = {
   "mail.assess_attachment_risks": z
     .object({ limit: z.number().int().min(1).max(500).default(100) })
     .strict(),
-  // A domain's daily SPF/DKIM/DMARC check.
-  "domains.check_authentication": z.object({ domainId: z.string().uuid() }).strict(),
+  // A domain's SPF/DKIM/DMARC check: daily, and after "Update DNS", when
+  // `zone` names the zone whose own nameservers are asked.
+  "domains.check_authentication": z
+    .object({ domainId: z.string().uuid(), zone: z.string().min(1).max(253).optional() })
+    .strict(),
   // Asks the domain's providers whether its DNS records are verified yet.
   "domains.check_verification": z.object({ domainId: z.string().uuid() }).strict(),
   // Forwards one received message as a routing rule asked.

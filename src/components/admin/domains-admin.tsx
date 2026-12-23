@@ -1653,11 +1653,22 @@ export function countPlan(plan: DnsPlan | null) {
   return { conflicts: count("CONFLICT"), changes: count("CREATE", "UPDATE") };
 }
 
+/** A DMARC record the plan adds or changes. */
+function changesDmarc(record: DnsPlan["records"][number]) {
+  return (
+    (record.action === "CREATE" || record.action === "UPDATE") &&
+    record.type === "TXT" &&
+    /^_dmarc\./i.test(record.name) &&
+    /^"?v=DMARC1\s*(;|$)/i.test(record.content.trim())
+  );
+}
+
 /** Each record a plan adds, changes or leaves, in full. */
 export function DnsPlanRecords({ plan }: { plan: DnsPlan }) {
   const t = useTranslations("admin.domains");
   const { records } = plan;
   const { conflicts } = countPlan(plan);
+  const dmarc = records.some(changesDmarc);
   return (
     <>
       <ul className="flex max-h-[50dvh] flex-col divide-y overflow-y-auto rounded-xl border text-sm">
@@ -1678,7 +1689,13 @@ export function DnsPlanRecords({ plan }: { plan: DnsPlan }) {
             </div>
             {/* The exact value that will be written, in full. */}
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 ps-1 text-xs">
-              <dt className="text-muted-foreground">{t("value")}</dt>
+              {record.before !== undefined && (
+                <>
+                  <dt className="text-muted-foreground">{t("planBefore")}</dt>
+                  <dd className="font-mono break-all text-muted-foreground">{record.before}</dd>
+                </>
+              )}
+              <dt className="text-muted-foreground">{record.before !== undefined ? t("planAfter") : t("value")}</dt>
               <dd className="font-mono break-all">{record.content}</dd>
               {record.priority !== null && (
                 <>
@@ -1690,6 +1707,7 @@ export function DnsPlanRecords({ plan }: { plan: DnsPlan }) {
           </li>
         ))}
       </ul>
+      {dmarc && <p className="text-sm text-muted-foreground">{t("planDmarc")}</p>}
       {conflicts > 0 && (
         <p className="text-sm text-destructive" role="alert">
           {t("planConflict")}

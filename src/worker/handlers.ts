@@ -4,6 +4,7 @@ import {
   DomainAuthenticationError,
 } from "@/modules/domains/infrastructure/domain-authentication";
 import { checkDomainVerification } from "@/modules/domains/infrastructure/verification-check";
+import { zoneDns } from "@/modules/domains/infrastructure/system-dns";
 import { describeErrorForLog, logPrivateError } from "@/platform/telemetry/safe-logging";
 import { assessUncheckedAttachments } from "@/modules/attachments/infrastructure/attachment-risk-sweep";
 import { forwardMessage } from "@/modules/routing/infrastructure/forward-message";
@@ -284,7 +285,7 @@ export async function handleWorkerJob(ctx: RequestContext, job: ClaimedJob) {
     if (job.type === "domains.check_authentication") {
       const payload = parseJobPayload("domains.check_authentication", job.payload);
       try {
-        await checkDomainAuthentication(ctx, payload.domainId);
+        await checkDomainAuthentication(ctx, payload.domainId, payload.zone ? zoneDns(payload.zone) : undefined);
       } catch (error) {
         // Archived or deleted since it was scheduled: nothing to check.
         if (!(error instanceof DomainAuthenticationError)) throw error;

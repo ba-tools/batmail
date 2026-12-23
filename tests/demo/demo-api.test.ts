@@ -73,6 +73,13 @@ describe("the demo's API", () => {
     expect(message).toMatchObject({ folder: "SENT", threadId: parent.threadId, text: "Uncoated, please." });
   });
 
+  it("keeps a draft's plain text as written: entities decoded once, no tag left", () => {
+    const draft = drafts[0]!;
+    const html = "<p>Use &amp;lt;b&amp;gt; for bold &amp; &lt;i&gt; too</p><<b>p>Hi</p>";
+    expect(call("PATCH", `/api/drafts/${draft.id}`, { expectedRevision: draft.revision, html }).status).toBe(200);
+    expect(draft.text).toBe("Use &lt;b&gt; for bold & <i> too\np>Hi");
+  });
+
   it("refuses a stale draft save, as the app does", () => {
     const draft = drafts[0]!;
     expect(call("PATCH", `/api/drafts/${draft.id}`, { expectedRevision: draft.revision + 5, subject: "x" }).status).toBe(409);

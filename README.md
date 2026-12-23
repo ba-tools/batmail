@@ -29,7 +29,7 @@ This is an early version, and things can still change from one version to the ne
 - **Conversations.** Replies are grouped with the mail they answer. Archive, star, label and
   search them, with keyboard shortcuts if you like.
 - **Guided setup.** Three steps: your domain, your provider's key, your first mailbox. Batmail
-  lists the DNS records, can add them for you on Cloudflare, and checks them.
+  lists the DNS records, can add them for you on Cloudflare, DMARC included, and checks them.
 - **Writing.** Rich text, attachments, a signature for each address, and drafts that save
   themselves, offline too.
 - **Routing.** Aliases, a catch-all, and rules that deliver, label, forward or refuse.
@@ -90,7 +90,7 @@ provider's prices apply:
 In an empty folder:
 
 ```bash
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.3.1 init
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.4.0 init
 docker compose up -d --wait
 ```
 

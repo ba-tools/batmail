@@ -2,6 +2,9 @@ import { z } from "zod";
 import type { ProviderDnsRecord } from "@/platform/email-providers/mail-provider";
 import {
   DnsProviderError,
+  dmarcPolicy,
+  dmarcWith,
+  isDmarcValue,
   isSpfValue,
   spfAdded,
   spfMechanisms,
@@ -57,7 +60,7 @@ const dnsMutationSchema = z.object({
 const dnsDeleteSchema = z.object({ success: z.literal(true) });
 
 type CloudflareRecord = z.infer<typeof dnsRecordSchema>;
-type PlannedRecord = DnsRecordPlan & {
+type PlannedRecord = Omit<DnsRecordPlan, "before"> & {
   existingId?: string;
   /** UPDATE: the live record before it. */
   before?: { content: string; priority: number | null };
@@ -70,6 +73,7 @@ function publicRecordPlan(record: PlannedRecord): DnsRecordPlan {
     name: record.name,
     content: record.content,
     priority: record.priority,
+    ...(record.before && record.before.content !== record.content ? { before: record.before.content } : {}),
   };
 }
 
@@ -261,12 +265,51 @@ export class CloudflareDnsProvider implements DnsProvider {
     return body.data.result;
   }
 
+  /**
+   * The domain's DMARC record: added when there is none, and raised from
+   * `p=none` to the asked policy with its other tags kept. A stricter
+   * record is already right. A record Batmail can't safely read or write
+   * (two of them, no valid policy, a CNAME handing DMARC to a service, a
+   * delegated name) is left out of the plan: Deliverability reports it.
+   */
+  private planDmarc(desired: ProviderDnsRecord, completeName: string, existing: CloudflareRecord[]): PlannedRecord | null {
+    if (existing.some((record) => record.type === "CNAME" || record.type === "NS")) return null;
+    const dmarc = existing.filter((record) => record.type === "TXT" && isDmarcValue(normalizeContent("TXT", record.content)));
+    if (dmarc.length > 1) return null;
+    const live = dmarc[0];
+    if (!live) {
+      return { action: "CREATE", type: "TXT", name: completeName, content: desired.value, priority: null };
+    }
+    if (normalizeContent("TXT", live.content) === normalizeContent("TXT", desired.value)) {
+      return { action: "UNCHANGED", type: "TXT", name: completeName, content: live.content, priority: null, existingId: live.id };
+    }
+    const policy = dmarcPolicy(normalizeContent("TXT", live.content));
+    if (policy === "quarantine" || policy === "reject") {
+      return { action: "UNCHANGED", type: "TXT", name: completeName, content: live.content, priority: null, existingId: live.id };
+    }
+    const raised = policy === "none" ? dmarcWith(normalizeContent("TXT", live.content), desired.value) : null;
+    if (!raised) return null;
+    const quoted = live.content.trim().startsWith('"');
+    return {
+      action: "UPDATE",
+      type: "TXT",
+      name: completeName,
+      content: quoted ? `"${raised}"` : raised,
+      priority: null,
+      existingId: live.id,
+      before: { content: live.content, priority: null },
+    };
+  }
+
   private planRecord(
     desired: ProviderDnsRecord,
     completeName: string,
     zoneName: string,
     existing: CloudflareRecord[],
-  ): PlannedRecord {
+  ): PlannedRecord | null {
+    if (desired.type === "TXT" && isDmarcValue(desired.value)) {
+      return this.planDmarc(desired, completeName, existing);
+    }
     const sameType = existing.filter((record) => record.type === desired.type);
     // An SPF record is one per name: the provider's part is merged into the
     // one there, never added as a second record. Two already there
@@ -359,7 +402,7 @@ export class CloudflareDnsProvider implements DnsProvider {
         return this.planRecord(record, name, zone.name, existing);
       }),
     );
-    return { zone, planned };
+    return { zone, planned: planned.filter((record): record is PlannedRecord => record !== null) };
   }
 
   async preview(

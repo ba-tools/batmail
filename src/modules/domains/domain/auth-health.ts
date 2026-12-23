@@ -262,8 +262,8 @@ async function checkDkim(input: AuthenticationInput, dns: DnsLookup, findings: F
   return good;
 }
 
-/** The record to start with: watch first, then tighten. */
-export const SUGGESTED_DMARC = "v=DMARC1; p=none";
+/** For a domain that sends: receivers put mail that fails the checks in spam. */
+export const SUGGESTED_DMARC = "v=DMARC1; p=quarantine";
 /** For a domain that never sends: say so, and have receivers refuse fakes. */
 export const SUGGESTED_DMARC_NO_SENDING = "v=DMARC1; p=reject";
 

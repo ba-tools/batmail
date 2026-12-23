@@ -183,6 +183,8 @@ export type DnsPlan = {
     name: string;
     content: string;
     priority: number | null;
+    /** UPDATE: what the record holds now, when its value changes. */
+    before?: string;
   }>;
 };
 

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const WORKER_FILES = ["src/worker/handlers.ts", "src/worker/main.ts", "src/platform/worker/runtime.ts"];
 
 // Imports that touch no table: errors and their checks, configuration,
-// telemetry, the request context, the health server, the runtime loop itself
+// telemetry, the request context, DNS lookups, the health server, the runtime loop itself
 // (its own calls are listed separately) and the database's start and stop.
 const NO_TABLES = new Set([
   "captureWorkerException",
@@ -38,6 +38,7 @@ const NO_TABLES = new Set([
   "startWorkerHealthServer",
   "workerContext",
   "WorkerJobError",
+  "zoneDns",
 ]);
 
 function valueImports(file: string) {

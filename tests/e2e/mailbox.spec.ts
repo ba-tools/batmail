@@ -1230,7 +1230,7 @@ test("the domain selector narrows the sidebar to one domain's addresses", async 
   await expect(nav.getByRole("link", { name: /hello@bat\.example/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: /sales@shop\.example/ })).toBeVisible();
 
-  await nav.getByRole("button", { name: /^Domain: All domains/ }).click();
+  await nav.getByRole("button", { name: /^Domain: All mailboxes/ }).click();
   await page.getByRole("menuitemradio", { name: /shop\.example/ }).click();
   await expect(page).toHaveURL(new RegExp(`domainId=${shopDomain}`));
   if (isPhone(testInfo)) await openSidebarOnPhone(page, testInfo);
@@ -1241,7 +1241,7 @@ test("the domain selector narrows the sidebar to one domain's addresses", async 
   await expectAccessible(page);
 
   await scoped.getByRole("button", { name: /^Domain: shop\.example/ }).click();
-  await page.getByRole("menuitemradio", { name: "All domains" }).click();
+  await page.getByRole("menuitemradio", { name: "All mailboxes" }).click();
   await expect(page).not.toHaveURL(/domainId=/);
 });
 

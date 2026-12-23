@@ -6,6 +6,40 @@ security problem (**Security fix**).
 
 Before 1.0.0, any version may change how something works.
 
+## 0.4.0
+
+"Update DNS" now takes care of DMARC too, and Deliverability shows the result straight away.
+
+- **Migrations:** none.
+- **Action needed:** no. Update as usual: set `BATMAIL_VERSION=0.4.0` in `.env`, then
+  `docker compose pull` and `docker compose up -d --wait`.
+- **Security fix:** no.
+
+What changed:
+
+- **DMARC comes with "Update DNS".** DMARC is the DNS record that tells other mail servers what to
+  do with mail that claims to be from your domain but fails its checks. When Batmail manages your
+  DNS on Cloudflare and the domain has no DMARC record, **Update DNS on Cloudflare** (in the guided
+  setup) and **Fix DNS** (in Admin → Domains) now add `v=DMARC1; p=quarantine`, so such mail goes to
+  spam. For a domain that only receives mail, they add `v=DMARC1; p=reject`, so receivers refuse
+  any mail claiming to be from it. If the domain already has `p=none`, which lets such mail
+  through, they offer the same change and show the record before and after, keeping any reports
+  address you set. A stricter record is left alone. Before you confirm, the change list says that
+  any other service that sends mail as this domain must also pass SPF or DKIM, or its mail is
+  treated the same way.
+- **Deliverability checks right after "Update DNS".** It used to show SPF, DKIM and DMARC as
+  problems until the next daily check, even after the records were written. Now the check runs as
+  soon as the records are written, and again a minute later, asking Cloudflare's nameservers
+  directly, so it sees the new values at once.
+- **The DMARC advice matches.** Where Batmail doesn't manage your DNS, Deliverability suggests
+  `v=DMARC1; p=quarantine` for a domain with no DMARC record, instead of `p=none`, and still
+  `p=reject` for a domain that only receives.
+- **"All mailboxes" instead of "All domains"** in the selector at the top of the mail sidebar.
+- **The demo** turns HTML into plain text correctly: text such as `&amp;lt;` now shows as `&lt;`,
+  not `<`.
+
+Known limits: the same as in 0.3.0.
+
 ## 0.3.1
 
 A fix for backups on Linux.

@@ -47,9 +47,14 @@ import {
   webhookSecretPurposeFor,
 } from "@/platform/email-providers/registry";
 import { CloudflareDnsProvider } from "@/platform/email-providers/cloudflare/cloudflare-dns-provider";
+import { enqueueJob } from "@/platform/jobs/infrastructure/job-queue";
+import { SUGGESTED_DMARC, SUGGESTED_DMARC_NO_SENDING } from "@/modules/domains/domain/auth-health";
+import { checkDomainAuthentication, DomainAuthenticationError } from "@/modules/domains/infrastructure/domain-authentication";
+import { zoneDns } from "@/modules/domains/infrastructure/system-dns";
 import { parseCloudflareCredential } from "@/platform/email-providers/cloudflare/cloudflare-api";
 import {
   DnsProviderError,
+  isDmarcValue,
   type DnsRecordChange,
   type DnsReconciliationPlan,
 } from "@/platform/email-providers/dns-provider";
@@ -1550,6 +1555,22 @@ export async function isCloudflareDnsAvailable(ctx: RequestContext, domainId: st
   );
 }
 
+/**
+ * The DMARC record "Update DNS" adds or raises: receivers send failing
+ * mail to spam, or refuse it outright for a domain that never sends.
+ */
+function dmarcRecord(domain: { name: string; sendingConnectionId: string | null }): ProviderDnsRecord {
+  return {
+    record: "DMARC",
+    name: `_dmarc.${domain.name.toLowerCase()}`,
+    type: "TXT",
+    value: domain.sendingConnectionId ? SUGGESTED_DMARC : SUGGESTED_DMARC_NO_SENDING,
+    ttl: null,
+    priority: null,
+    status: "UNKNOWN",
+  };
+}
+
 async function cloudflareDnsContext(ctx: RequestContext, domainId: string) {
   const domain = await domainForOperation(ctx, domainId);
   const records: ProviderDnsRecord[] = [];
@@ -1565,11 +1586,45 @@ async function cloudflareDnsContext(ctx: RequestContext, domainId: string) {
   } catch (error) {
     throw providerError(error);
   }
+  // DMARC comes with the providers' records, once the domain uses one. A
+  // provider that asks for its own DMARC record (Cloudflare's sending) checks
+  // for that exact value, so its record is the one written.
+  const providerDmarc = records.some((record) => record.type === "TXT" && isDmarcValue(record.value));
+  if (usedSetups(domain).length > 0 && !providerDmarc) records.push(dmarcRecord(domain));
   return {
     domain,
     records,
     dnsProvider: await dnsProviderFor(ctx, usedSetups(domain), domain.name),
   };
+}
+
+/** A minute is enough for Cloudflare's nameservers to serve what was just written. */
+const AUTH_RECHECK_MS = 60_000;
+
+/**
+ * Deliverability's SPF/DKIM/DMARC check, right after DNS changed, asking
+ * the zone's own nameservers: the install's resolver can keep the old
+ * records for minutes. Checked again a minute later, the same way, in case
+ * the nameservers hadn't caught up. Never fails the update.
+ */
+async function checkAuthenticationAfterDns(ctx: RequestContext, domainId: string, zone: string) {
+  try {
+    await checkDomainAuthentication(ctx, domainId, zoneDns(zone));
+  } catch (error) {
+    // Not active (a restore not finished): the check waits for it.
+    if (error instanceof DomainAuthenticationError) return;
+    logPrivateError("domain_auth_check_after_dns_failed", { domainId, errorName: error instanceof Error ? error.name : "unknown" });
+  }
+  const now = new Date();
+  await enqueueJob(prisma, ctx, {
+    queue: "maintenance",
+    type: "domains.check_authentication",
+    payload: { domainId, zone },
+    idempotencyKey: `domain-auth-after-dns:${domainId}:${now.getTime()}`,
+    runAt: new Date(now.getTime() + AUTH_RECHECK_MS),
+  }).catch((error: unknown) => {
+    logPrivateError("domain_auth_recheck_not_queued", { domainId, errorName: error instanceof Error ? error.name : "unknown" });
+  });
 }
 
 export async function previewCloudflareDnsControl(
@@ -1690,6 +1745,8 @@ export async function configureCloudflareDnsControl(
     action: "domain.dns.cloudflare.configure",
     plan: applied,
   });
+
+  await checkAuthenticationAfterDns(ctx, domainId, applied.zoneName);
 
   let verificationRequested = false;
   try {

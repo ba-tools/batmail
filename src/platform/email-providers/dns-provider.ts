@@ -8,6 +8,8 @@ export type DnsRecordPlan = {
   name: string;
   content: string;
   priority: number | null;
+  /** UPDATE: what the record holds now, when its value changes. */
+  before?: string;
 };
 
 export type DnsReconciliationPlan = {
@@ -120,6 +122,34 @@ export function spfWith(live: string, asked: string): { content: string; adds: s
 export function spfAdded(before: string, set: string) {
   const had = new Set(spfMechanisms(before).map((term) => term.toLowerCase()));
   return spfMechanisms(set).filter((term) => !had.has(term.toLowerCase()));
+}
+
+function unquoted(value: string) {
+  return value.trim().replace(/^"|"$/g, "");
+}
+
+export function isDmarcValue(value: string) {
+  return /^v=DMARC1\s*(;|$)/i.test(unquoted(value));
+}
+
+/** A DMARC record's policy (`p=`), lowercased; null when it has none. */
+export function dmarcPolicy(value: string) {
+  const tag = unquoted(value)
+    .split(";")
+    .map((part) => part.split("="))
+    .find(([key, ...rest]) => key?.trim().toLowerCase() === "p" && rest.length > 0);
+  return tag ? tag.slice(1).join("=").trim().toLowerCase() : null;
+}
+
+/**
+ * A live DMARC record raised to the asked policy: only a record that
+ * watches (`p=none`) changes, and only its policy; every other tag stays
+ * as the owner set it. Null: leave the record as it is.
+ */
+export function dmarcWith(live: string, asked: string) {
+  const policy = dmarcPolicy(asked);
+  if (dmarcPolicy(live) !== "none" || !policy || policy === "none") return null;
+  return unquoted(live).replace(/(^|;)(\s*)p(\s*)=(\s*)none(?=\s*(;|$))/i, `$1$2p$3=$4${policy}`);
 }
 
 export class DnsProviderError extends Error {
