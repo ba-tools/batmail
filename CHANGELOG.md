@@ -6,6 +6,34 @@ security problem (**Security fix**).
 
 Before 1.0.0, any version may change how something works.
 
+## 0.4.1
+
+An update to one of the libraries that read the HTML of mail, which GitHub's security alerts
+flag, and a fix for drafts whose HTML is nested very deep.
+
+- **Migrations:** none.
+- **Action needed:** no. Update as usual: set `BATMAIL_VERSION=0.4.1` in `.env`, then
+  `docker compose pull` and `docker compose up -d --wait`.
+- **Security fix:** in a dependency. Batmail doesn't use the affected parts, so 0.4.0 wasn't
+  exposed as far as we know, but the affected versions are no longer shipped.
+
+What changed:
+
+- **`domutils` 4.1.2.** Batmail reads the HTML of mail with `htmlparser2`, to clean a message
+  before showing it and to turn HTML into plain text. `htmlparser2` brings `domutils`, and versions
+  up to 4.0.2 can take a very long time, or run out of stack, on deeply nested or very wide HTML
+  (GitHub advisories for `domutils`, fixed in 4.1.0). Batmail and the two libraries it uses only
+  parse HTML and never call those functions, but security scanners flag the image for them. Batmail
+  now uses 4.1.2 everywhere, including under the plain-text converter, whose own release still
+  asks for the older 3.x line.
+- **A draft nested very deep saves.** Batmail writes a plain-text copy of every HTML draft, and
+  the converter ran out of stack on HTML nested about 5,000 levels deep, so such a draft couldn't
+  be saved. Such a draft now gets a plain-text copy with
+  its words and paragraphs, without the rest of the layout. Mail you receive was never affected:
+  replies and forwards quote it as plain text.
+
+Known limits: the same as in 0.3.0.
+
 ## 0.4.0
 
 "Update DNS" now takes care of DMARC too, and Deliverability shows the result straight away.

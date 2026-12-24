@@ -30,7 +30,7 @@ are kept encrypted in the vault.
 | Setting | What it is |
 | --- | --- |
 | `COMPOSE_PROFILES` | Optional services to run: `clamav`, `tunnel`, or `clamav,tunnel`. `init` sets it from your answers. |
-| `BATMAIL_VERSION` | The release to run, such as `0.4.0`. `init` sets it. Change it to update; see [updates.md](updates.md). |
+| `BATMAIL_VERSION` | The release to run, such as `0.4.1`. `init` sets it. Change it to update; see [updates.md](updates.md). |
 | `BATMAIL_IMAGE` | Where the image comes from. Empty means `ghcr.io/ba-tools/batmail`. |
 | `COMPOSE_FILE` | Empty runs the published image. `compose.yaml:compose.build.yaml` builds it from a checkout instead. |
 | `BATMAIL_WEB_PORT` | The app's port on this machine. Default 3000. |

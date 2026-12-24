@@ -13,7 +13,7 @@ In an empty folder:
 
 ```bash
 mkdir batmail && cd batmail
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.4.0 init
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.4.1 init
 docker compose up -d --wait
 ```
 
@@ -28,7 +28,7 @@ Batmail. Nothing is built: the image is published for Intel and ARM machines (`a
 Each image carries a record of how GitHub built it from this repository. To check one:
 
 ```bash
-gh attestation verify oci://ghcr.io/ba-tools/batmail:0.4.0 --owner ba-tools
+gh attestation verify oci://ghcr.io/ba-tools/batmail:0.4.1 --owner ba-tools
 ```
 
 ### From a checkout
@@ -38,7 +38,7 @@ A checkout of the code works the same way and runs the same published image:
 ```bash
 git clone https://github.com/ba-tools/batmail.git
 cd batmail
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ba-tools/batmail:0.4.0 init --env-file /work/.env
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ba-tools/batmail:0.4.1 init --env-file /work/.env
 docker compose up -d --wait
 ```
 
@@ -84,7 +84,7 @@ https://hooks.example.com`.
 For scripts, every answer can be a flag, and `--yes` asks nothing:
 
 ```bash
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.4.0 init --yes \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/install" ghcr.io/ba-tools/batmail:0.4.1 init --yes \
   --app-url https://mail.example.com \
   --public-address tunnel --webhook-url https://hooks.example.com \
   --tunnel-token-file /install/tunnel-token.txt \

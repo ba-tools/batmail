@@ -10,7 +10,7 @@ changes, if any), anything you must do (**Action needed**) and security fixes.
 ## Updating a Docker install
 
 In the install's folder, set `BATMAIL_VERSION` in `.env` to the new release, for example
-`BATMAIL_VERSION=0.4.0`, then:
+`BATMAIL_VERSION=0.4.1`, then:
 
 ```bash
 docker compose pull
@@ -33,7 +33,7 @@ to that version, start it once, then go on.
 
 Until 0.3.0, a Docker install built its image from the checkout. From 0.3.0 it runs the published
 image. To move, in the checkout, run `git pull`, then set the empty `BATMAIL_VERSION=` line in
-`.env` to the newest release, such as `BATMAIL_VERSION=0.4.0`, and start:
+`.env` to the newest release, such as `BATMAIL_VERSION=0.4.1`, and start:
 
 ```bash
 docker compose pull
