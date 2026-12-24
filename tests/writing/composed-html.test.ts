@@ -50,6 +50,13 @@ describe("composed mail keeps only the editor's formatting", () => {
     );
   });
 
+  it("still writes the plain text, with its words and paragraphs, when the HTML is nested too deep to walk", () => {
+    for (const [open, close] of [["<div>", "</div>"], ["<blockquote>", "</blockquote>"], ["<b>", "</b>"]]) {
+      const deep = `<p>Top</p>${open.repeat(20_000)}<p>Deep &amp; down</p>${close.repeat(20_000)}<p>End</p>`;
+      expect(composedHtmlToText(sanitizeComposedHtml(deep)).split(/\n+/)).toEqual(["Top", "Deep & down", "End"]);
+    }
+  });
+
   it("knows an empty body", () => {
     expect(isBlankHtml("")).toBe(true);
     expect(isBlankHtml("<p></p>")).toBe(true);

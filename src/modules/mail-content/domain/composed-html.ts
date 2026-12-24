@@ -41,6 +41,24 @@ export function isBlankHtml(html: string | null | undefined): boolean {
 
 /** The plain-text alternative, as a careful plain-text mail client writes it. */
 export function composedHtmlToText(html: string): string {
+  try {
+    return toText(html);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    // Nested too deep for the converter, which walks the tree recursively:
+    // keep the words and the paragraphs, lose the rest of the layout.
+    return toText(sanitizeHtml(html, FLAT));
+  }
+}
+
+/** Every block becomes a paragraph; the parser closes an open one at the next, so nothing nests. */
+const FLAT: sanitizeHtml.IOptions = {
+  allowedTags: ["p", "br"],
+  allowedAttributes: {},
+  transformTags: Object.fromEntries(["div", "blockquote", "li", "ul", "ol"].map((tag) => [tag, "p"])),
+};
+
+function toText(html: string): string {
   return convert(html, {
     wordwrap: 78,
     preserveNewlines: false,
